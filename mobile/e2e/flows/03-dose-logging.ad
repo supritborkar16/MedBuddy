@@ -1,0 +1,32 @@
+context platform=android
+# Deterministic schedule: log a dose and see it counted on Summary and Timeline.
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'text="Pinned"' 30000
+wait 'label="Medicines"' 10000
+press 'label="Medicines"'
+wait 'id="add-medicine"' 10000
+press 'id="add-medicine"'
+wait 'id="search-input"' 10000
+fill 'id="search-input"' "Telma 40"
+wait 'id="result-Telma 40"' 10000
+press 'id="result-Telma 40"'
+wait 'id="confirm-ingredients"' 10000
+press 'id="confirm-ingredients"'
+wait 'id="time-08:00"' 10000
+press 'id="time-08:00"'
+wait 'id="add-and-check"' 10000
+press 'id="add-and-check"'
+wait 'id="safety-outcome"' 15000
+wait 'id="result-done-header"' 10000
+press 'id="result-done-header"'
+wait 'label="Summary"' 10000
+press 'label="Summary"'
+wait 'id="dose-Telma 40-08:00"' 10000
+press 'id="dose-Telma 40-08:00"'
+wait 'id="dose-action-taken"' 10000
+press 'id="dose-action-taken"'
+wait 'text="1 of 1 taken"' 10000
+wait 'label="Timeline"' 10000
+press 'label="Timeline"'
+wait 'text="Added Telma 40"' 10000
+close
