@@ -1,9 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
-
 import { BatchCheckCard } from '@/components/BatchCheck';
-
+import { useConfirm } from '@/components/Confirm';
 import { MedForm, MedFormValue, expiryForForm, toInput, validate } from '@/components/MedForm';
 import { Button, Card, GroupLabel, Notice, Pill, Row, Screen, T, useLoad } from '@/components/ui';
 import { Medication, api } from '@/lib/api';
@@ -26,6 +24,7 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
     expiry_date: expiryForForm(m.expiry_date) });
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const active = m.status === 'active';
 
   async function save() {
@@ -43,36 +42,27 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
     }
   }
 
-  function stop() {
-    Alert.alert(`Mark ${m.product.brand_name} as finished?`,
-      'It moves to Past and its reminders stop. Only do this if you have finished the course or your doctor told you to stop.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Mark finished', style: 'destructive', onPress: async () => {
-          try {
-            await api.stopMedication(m.id);
-            await syncReminders();
-            router.back();
-          } catch (e) { setMsg((e as Error).message); }
-        } },
-      ]);
+  async function stop() {
+    if (!(await confirm({ title: `Mark ${m.product.brand_name} as finished?`, icon: 'archive', confirm: 'Mark as finished',
+      message: 'It moves to Past and its reminders stop. Only do this if you have finished the course or your doctor told you to stop.' }))) return;
+    try {
+      await api.stopMedication(m.id);
+      await syncReminders();
+      router.back();
+    } catch (e) { setMsg((e as Error).message); }
   }
 
   /** For a medicine added by mistake. Always asks first; a finished one keeps its history unless deleted. */
-  function remove() {
+  async function remove() {
     const name = m.product.brand_name;
-    Alert.alert(`Delete ${name}?`,
-      active
-        ? `${name} is removed from your medicines with its schedule, reminders and dose history. Use “Mark as finished” instead if you really took it and want to keep the record.`
-        : `${name} is removed from Past and from your timeline, with its dose history. This cannot be undone.`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: async () => {
-          try {
-            await api.deleteMedication(m.id);
-            await syncReminders();
-            router.back();
-          } catch (e) { setMsg((e as Error).message); }
-        } },
-      ]);
+    if (!(await confirm({ title: `Delete ${name}?`, destructive: true, confirm: 'Delete', message: active
+      ? `${name} is removed from your medicines with its schedule, reminders and dose history. Use “Mark as finished” instead if you really took it and want to keep the record.`
+      : `${name} is removed from Past and from your timeline, with its dose history. This cannot be undone.` }))) return;
+    try {
+      await api.deleteMedication(m.id);
+      await syncReminders();
+      router.back();
+    } catch (e) { setMsg((e as Error).message); }
   }
 
   return (

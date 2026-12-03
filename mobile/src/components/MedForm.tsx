@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { timeChips, useSettings, withRecent } from '@/lib/settings';
 import { MONTHS, elevation, fmtExpiry, lastDayOfMonth, radius, useColors } from '@/lib/theme';
 
 import { Chip, Field, FieldLabel, Icon, T } from './ui';
@@ -8,7 +9,6 @@ import { ExpiryPreview, PickerSheet, TimePreview, pad2, range } from './WheelPic
 
 /** expiry_date: '' | 'YYYY-MM' (month and year only, as most packs print) | 'YYYY-MM-DD'. */
 export type MedFormValue = { dose_text: string; times: string[]; batch_no: string; expiry_date: string };
-const PRESETS = ['08:00', '14:00', '21:00'];
 const EXPIRY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 const HOURS = range(0, 23).map((h) => ({ label: pad2(h), value: pad2(h) }));
 const MINUTES = range(0, 59).map((m) => ({ label: pad2(m), value: pad2(m) }));
@@ -43,7 +43,8 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
   const [picker, setPicker] = useState<'time' | 'expiry' | null>(null);
   const set = (patch: Partial<MedFormValue>) => onChange({ ...value, ...patch });
   const toggle = (t: string) => set({ times: value.times.includes(t) ? value.times.filter((x) => x !== t) : [...value.times, t].sort() });
-  const all = [...new Set([...PRESETS, ...value.times])].sort();
+  const { settings, update } = useSettings();
+  const all = timeChips(settings, value.times); // presets from Settings + recently used + this medicine's times
 
   const year = new Date().getFullYear();
   const [ey, em, ed] = value.expiry_date ? value.expiry_date.split('-') : [String(year + 1), pad2(new Date().getMonth() + 1), ''];
@@ -88,7 +89,12 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
         preview={([h, m]) => <TimePreview hh={h} mm={m} />}
         columns={[{ key: 'hour', label: 'Hour', options: HOURS }, { key: 'minute', label: 'Minute', options: MINUTES }]}
         value={['09', '00']} onCancel={() => setPicker(null)}
-        onDone={([h, m]) => { setPicker(null); if (!value.times.includes(`${h}:${m}`)) toggle(`${h}:${m}`); }} />
+        onDone={([h, m]) => {
+          const t = `${h}:${m}`;
+          setPicker(null);
+          if (!value.times.includes(t)) toggle(t);
+          update({ recentTimes: withRecent(settings, t) }); // offered as a chip next time
+        }} />
 
       <PickerSheet visible={picker === 'expiry'} testID="expiry-picker" title="Expiry date" icon="hourglass" accent={c.orange}
         preview={([m, y, d]) => <ExpiryPreview y={y} m={m} d={d} />}

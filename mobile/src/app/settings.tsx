@@ -4,6 +4,7 @@ import { ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { Avatar, Badge, Chip, Disclaimer, GroupLabel, Icon, IconName, Screen, T } from '@/components/ui';
+import { PickerSheet, TimePreview, pad2, range } from '@/components/WheelPicker';
 import { API_URL, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
 import { Settings, useSettings } from '@/lib/settings';
@@ -19,6 +20,7 @@ export default function SettingsScreen() {
   const c = useColors();
   const { settings, update } = useSettings();
   const [conn, setConn] = useState<{ ok: boolean; text: string } | null>(null);
+  const [picker, setPicker] = useState(false);
   const tick = () => { if (settings.haptics) Haptics.selectionAsync().catch(() => {}); };
 
   async function setReminders(on: boolean) {
@@ -95,6 +97,29 @@ export default function SettingsScreen() {
             })}
           </View>
         </SettingRow>
+        <SettingRow icon="time" color={c.indigo} title="Reminder presets" last={false}
+          sub="Times offered when you add a medicine. Nothing is picked for you.">
+          <View style={st.presets}>
+            {settings.reminderPresets.map((t) => (
+              <TimeTag key={t} t={t} id="preset" onRemove={() => { tick(); update({ reminderPresets: settings.reminderPresets.filter((x) => x !== t) }); }} />
+            ))}
+            <Pressable testID="preset-add" accessibilityRole="button" accessibilityLabel="Add a preset time"
+              onPress={() => setPicker(true)} style={[st.addTag, { borderColor: c.fg3 }]}>
+              <Icon name="add" size={16} color={c.fg} />
+              <T v="footnote" style={{ fontWeight: '600' }}>Add time</T>
+            </Pressable>
+          </View>
+          {settings.recentTimes.length ? (
+            <View style={{ gap: 6, paddingLeft: 44 }}>
+              <T v="footnote" color={c.fg2}>Recently used (also offered)</T>
+              <View style={[st.presets, { paddingLeft: 0 }]}>
+                {settings.recentTimes.map((t) => (
+                  <TimeTag key={t} t={t} id="recent" onRemove={() => { tick(); update({ recentTimes: settings.recentTimes.filter((x) => x !== t) }); }} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </SettingRow>
         <SettingRow icon="hand-left" color={c.plum} title="Haptics" sub="Gentle taps on wheels, tabs and check-offs" last
           right={<Switch testID="setting-haptics" accessibilityLabel="Haptics" value={settings.haptics}
             onValueChange={(haptics) => update({ haptics })} trackColor={{ true: c.green }} thumbColor="#fff" />} />
@@ -125,11 +150,37 @@ export default function SettingsScreen() {
         <SettingRow icon="heart" color={c.heart} title="MedBuddy" sub={`Version ${Constants.expoConfig?.version ?? '—'} · prototype, synthetic data only`} last />
       </View>
       <Disclaimer />
+      <PickerSheet visible={picker} testID="preset-picker" title="Preset time" icon="alarm" accent={c.indigo}
+        preview={([h, m]) => <TimePreview hh={h} mm={m} />}
+        columns={[{ key: 'hour', label: 'Hour', options: range(0, 23).map((n) => ({ label: pad2(n), value: pad2(n) })) },
+          { key: 'minute', label: 'Minute', options: range(0, 59).map((n) => ({ label: pad2(n), value: pad2(n) })) }]}
+        value={['10', '00']} onCancel={() => setPicker(false)}
+        onDone={([h, m]) => {
+          const t = `${h}:${m}`;
+          setPicker(false);
+          tick();
+          update({ reminderPresets: [...new Set([...settings.reminderPresets, t])].sort(),
+            recentTimes: settings.recentTimes.filter((x) => x !== t) });
+        }} />
     </Screen>
   );
 }
 
 /** Settings row: glossy badge, title and note (design system badges). */
+/** A time chip with a remove (×) control: preset-HH:MM / preset-remove-HH:MM (or recent-…). */
+function TimeTag({ t, id, onRemove }: { t: string; id: 'preset' | 'recent'; onRemove: () => void }) {
+  const c = useColors();
+  return (
+    <View testID={`${id}-${t}`} style={[st.tag, { backgroundColor: c.card }, elevation(c)]}>
+      <T v="footnote" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>{t}</T>
+      <Pressable testID={`${id}-remove-${t}`} accessibilityRole="button" accessibilityLabel={`Remove ${t}`} hitSlop={8}
+        onPress={onRemove} style={[st.tagX, { backgroundColor: c.fill }]}>
+        <Icon name="close" size={12} color={c.fg2} strokeWidth={2.4} />
+      </Pressable>
+    </View>
+  );
+}
+
 function SettingRow({ icon, color, title, sub, right, last, children }: {
   icon: IconName; color: string; title: string; sub?: string; right?: ReactNode; last?: boolean; children?: ReactNode;
 }) {
@@ -161,4 +212,9 @@ const st = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   segs: { flexDirection: 'row', gap: 8, paddingLeft: 44 },
   action: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: 44 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, paddingLeft: 12, paddingRight: 6, minHeight: 32 },
+  tagX: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  addTag: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.pill,
+    paddingHorizontal: 12, minHeight: 32 },
 });

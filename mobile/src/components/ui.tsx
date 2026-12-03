@@ -5,7 +5,7 @@ import {
   AlarmClock, Archive, Bell, Calendar, CalendarClock, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
   CircleAlert, CircleCheck, CircleHelp, CircleX, Clock, CloudMoon, CloudSun, FileText, FlaskConical, Hand, Heart,
   Hourglass, Info, Layers, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Play, Plus, Search, Server,
-  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, TriangleAlert, User,
+  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, TriangleAlert, User, X,
 } from 'lucide-react-native';
 import { ComponentRef, ReactNode, useCallback, useRef, useState } from 'react';
 import {
@@ -24,7 +24,7 @@ const ICONS = {
   'add': Plus, 'add-circle': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive,
   'batch-alert': ShieldAlert, 'calendar': CalendarDays, 'calendar-outline': Calendar, 'checkbox': SquareCheck,
   'checkmark': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight, 'circle-check': CircleCheck,
-  'circle-x': CircleX, 'cloudy-night': CloudMoon, 'cube': Package, 'document-text': FileText, 'duplicate': Layers,
+  'circle-x': CircleX, 'close': X, 'cloudy-night': CloudMoon, 'cube': Package, 'document-text': FileText, 'duplicate': Layers,
   'expiry': CalendarClock, 'flask': FlaskConical, 'hand-left': Hand, 'heart': Heart, 'help-buoy': LifeBuoy,
   'hourglass': Hourglass, 'information-circle': Info, 'library': Library, 'medical': PillGlyph, 'medkit': Stethoscope,
   'moon': Moon, 'notifications': Bell, 'partly-sunny': CloudSun, 'pen': PenLine, 'person': User,
@@ -217,18 +217,20 @@ export function Pill({ text, color, soft }: { text: string; color: string; soft?
   );
 }
 
-/** primary = ink pill (one per screen) · plain = tonal pill · danger = tonal pill, red text. */
+/** primary = ink pill (one per screen) · plain = tonal pill · danger = tonal pill, red text ·
+ * destructive = filled red pill (only for the confirm button of an irreversible action). */
 export function Button({ title, onPress, testID, kind = 'primary', disabled, busy, icon }: {
-  title: string; onPress: () => void; testID?: string; kind?: 'primary' | 'plain' | 'danger'; disabled?: boolean;
+  title: string; onPress: () => void; testID?: string; kind?: 'primary' | 'plain' | 'danger' | 'destructive'; disabled?: boolean;
   busy?: boolean; icon?: IconName;
 }) {
   const c = useColors();
   const primary = kind === 'primary';
-  const fg = primary ? c.onAccent : kind === 'danger' ? c.red : c.fg;
+  const bg = primary ? c.accent : kind === 'destructive' ? c.red : c.fill;
+  const fg = primary ? c.onAccent : kind === 'destructive' ? '#FFFFFF' : kind === 'danger' ? c.red : c.fg;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title}
       accessibilityState={{ disabled: !!(disabled || busy) }} disabled={disabled || busy} onPress={onPress}
-      style={({ pressed }) => [s.button, { backgroundColor: primary ? c.accent : c.fill, opacity: disabled ? 0.35 : pressed ? 0.75 : 1 }]}>
+      style={({ pressed }) => [s.button, { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.75 : 1 }]}>
       {busy ? <ActivityIndicator color={fg} /> : (
         <>
           {icon ? <Icon name={icon} size={18} color={fg} /> : null}

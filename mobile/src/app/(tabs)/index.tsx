@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { useConfirm } from '@/components/Confirm';
 import { useTabInset } from '@/components/GlassTabBar';
 import { Avatar, Big, Button, Card, CardHeader, Icon, LoadState, Pill, Screen, SectionHead, T, useLoad } from '@/components/ui';
 import { PickerSheet, TimePreview, pad2, range } from '@/components/WheelPicker';
@@ -38,6 +39,7 @@ export default function SummaryScreen() {
   const { settings } = useSettings();
   const snooze = settings.snoozeMinutes;
   const inset = useTabInset();
+  const confirm = useConfirm();
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 1800); return () => clearTimeout(t); }, [toast]);
 
   async function log(d: Dose, status: 'taken' | 'skipped' | 'snoozed') {
@@ -48,7 +50,7 @@ export default function SummaryScreen() {
       setToast(status === 'taken' ? `${d.brand_name} logged as taken` : status === 'skipped' ? `${d.brand_name} skipped` : `${d.brand_name} snoozed ${snooze} min`);
       reload();
     } catch (e) {
-      Alert.alert('Could not log dose', (e as Error).message);
+      await confirm({ title: 'Could not log dose', message: (e as Error).message, cancel: null, icon: 'alert-circle' });
     }
   }
 
@@ -65,7 +67,7 @@ export default function SummaryScreen() {
       setToast(`${d.brand_name} moved to ${fmtTime(to)}`);
       reload();
     } catch (e) {
-      Alert.alert('Could not change the time', (e as Error).message);
+      await confirm({ title: 'Could not change the time', message: (e as Error).message, cancel: null, icon: 'alert-circle' });
     }
   }
 

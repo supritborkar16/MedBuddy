@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
+import { useConfirm } from '@/components/Confirm';
 import { useTabInset } from '@/components/GlassTabBar';
 import { Badge, Card, Chip, GroupLabel, Icon, IconName, LoadState, Pill, Screen, T, useLoad } from '@/components/ui';
 import { Dose, Timeline, TimelineEvent, api } from '@/lib/api';
@@ -55,6 +56,7 @@ export default function TimelineScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [day, setDay] = useState<string | null>(null);
   const [dayDoses, setDayDoses] = useState<Dose[] | null>(null);
+  const confirm = useConfirm();
 
   const selected = day ?? data?.end ?? null;
   useEffect(() => {
@@ -99,14 +101,11 @@ export default function TimelineScreen() {
     ].join('\n') });
   }
 
-  function remove(e: TimelineEvent) {
-    if (!e.journal_id) return;
-    Alert.alert('Delete this entry?', e.title, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
-        try { await api.deleteJournal(e.journal_id!); reload(); } catch (err) { Alert.alert('Could not delete', (err as Error).message); }
-      } },
-    ]);
+  async function remove(e: TimelineEvent) {
+    if (!e.journal_id || !(await confirm({ title: 'Delete this entry?', message: e.title, confirm: 'Delete', destructive: true }))) return;
+    try { await api.deleteJournal(e.journal_id); reload(); } catch (err) {
+      await confirm({ title: 'Could not delete', message: (err as Error).message, cancel: null, icon: 'alert-circle' });
+    }
   }
 
   let lastMonth = '';
