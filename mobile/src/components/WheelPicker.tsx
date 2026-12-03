@@ -129,41 +129,59 @@ function Sheet({ title, note, columns, value, onCancel, onDone, onClear, testID,
 }
 
 // ---------- previews ----------
+// One preview card for every picker: a soft mood tint + emoji (time of day, or the season of the month), the value,
+// and for expiry a status pill that keeps the meaning colours (green / amber / red). Tints are decorative, pickers only.
 
-const PERIODS: { from: number; label: string; icon: IconName }[] = [
-  { from: 0, label: 'Night', icon: 'moon' },
-  { from: 5, label: 'Morning', icon: 'partly-sunny' },
-  { from: 12, label: 'Afternoon', icon: 'sunny' },
-  { from: 17, label: 'Evening', icon: 'cloudy-night' },
-  { from: 21, label: 'Night', icon: 'moon' },
+type Mood = { label: string; emoji: string; tint: [string, string] };
+
+const PERIODS: (Mood & { from: number })[] = [
+  { from: 0, label: 'Night', emoji: '🌙', tint: ['rgba(110,120,255,0.30)', 'rgba(60,50,140,0.10)'] },
+  { from: 5, label: 'Morning', emoji: '🌅', tint: ['rgba(255,170,90,0.32)', 'rgba(255,120,140,0.10)'] },
+  { from: 12, label: 'Afternoon', emoji: '☀️', tint: ['rgba(255,200,60,0.34)', 'rgba(255,150,40,0.10)'] },
+  { from: 17, label: 'Evening', emoji: '🌇', tint: ['rgba(255,120,90,0.32)', 'rgba(170,90,200,0.12)'] },
+  { from: 21, label: 'Night', emoji: '🌙', tint: ['rgba(110,120,255,0.30)', 'rgba(60,50,140,0.10)'] },
 ];
 
-function Preview({ testID, icon, color, big, unit, sub, label }: {
-  testID: string; icon: IconName; color: string; big: string; unit?: string; sub: string; label?: string;
+/** India's seasons (IMD): winter Dec–Feb, summer Mar–May, monsoon Jun–Sep, post-monsoon Oct–Nov. */
+function season(month: number): Mood {
+  if (month === 12 || month <= 2) return { label: 'Winter', emoji: '❄️', tint: ['rgba(140,190,255,0.32)', 'rgba(200,220,255,0.10)'] };
+  if (month <= 5) return { label: 'Summer', emoji: '🌞', tint: ['rgba(255,190,60,0.34)', 'rgba(255,120,60,0.10)'] };
+  if (month <= 9) return { label: 'Monsoon', emoji: '🌧️', tint: ['rgba(70,170,160,0.32)', 'rgba(90,130,200,0.12)'] };
+  return { label: 'Post-monsoon', emoji: '🍂', tint: ['rgba(230,140,60,0.32)', 'rgba(180,110,70,0.10)'] };
+}
+
+function Preview({ testID, mood, big, unit, sub, status, label }: {
+  testID: string; mood: Mood; big: string; unit?: string; sub: string; label?: string;
+  status?: { text: string; color: string; soft: string };
 }) {
   const c = useColors();
   return (
-    <View testID={testID} accessibilityLabel={label} style={[st.preview, { backgroundColor: c.fill }]}>
-      <Badge icon={icon} color={color} size={44} />
-      <View style={{ flex: 1 }}>
+    <LinearGradient testID={testID} accessibilityLabel={label} colors={mood.tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={[st.preview, { backgroundColor: c.fill }]}>
+      <View style={[st.emoji, { backgroundColor: c.card }]}><Text style={{ fontSize: 28 }}>{mood.emoji}</Text></View>
+      <View style={{ flex: 1, gap: 2 }}>
         <T v="stat" style={{ fontSize: 30, lineHeight: 36 }}>{big}{unit ? <T v="subhead" color={c.fg2}> {unit}</T> : null}</T>
-        <T v="footnote" color={c.fg2}>{sub}</T>
+        <T v="footnote" color={c.fg2} style={{ fontWeight: '500' }}>{sub}</T>
+        {status ? (
+          <View style={[st.status, { backgroundColor: status.soft }]}>
+            <T v="caption" color={status.color}>{status.text}</T>
+          </View>
+        ) : null}
       </View>
-    </View>
+    </LinearGradient>
   );
 }
 
-/** What the chosen time means: "9:00 AM · Morning dose". */
+/** "9:00 AM · Morning dose" on a sunrise tint; night gets the moon. */
 export function TimePreview({ hh, mm, kind = 'dose' }: { hh: string; mm: string; kind?: string }) {
-  const c = useColors();
   const h = Number(hh);
   const p = [...PERIODS].reverse().find((x) => h >= x.from)!;
   const h12 = `${((h + 11) % 12) + 1}:${mm}`;
-  return <Preview testID="time-preview" icon={p.icon} color={c.dark ? '#E9E6E1' : '#1F1A17'} big={h12} unit={h < 12 ? 'AM' : 'PM'}
-    sub={`${p.label} ${kind}`} label={`${h12} ${h < 12 ? 'AM' : 'PM'}, ${p.label}`} />;
+  return <Preview testID="time-preview" mood={p} big={h12} unit={h < 12 ? 'AM' : 'PM'} sub={`${p.label} ${kind}`}
+    label={`${h12} ${h < 12 ? 'AM' : 'PM'}, ${p.label}`} />;
 }
 
-/** Green when there is time left, amber within 30 days (the server's "expires soon"), red once past. */
+/** Season of the expiry month for personality; the status pill (green / amber within 30 days / red past) carries meaning. */
 export function ExpiryPreview({ y, m, d }: { y: string; m: string; d: string }) {
   const c = useColors();
   const day = d ? Math.min(Number(d), lastDayOfMonth(Number(y), Number(m))) : lastDayOfMonth(Number(y), Number(m));
@@ -171,14 +189,13 @@ export function ExpiryPreview({ y, m, d }: { y: string; m: string; d: string }) 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Math.round((end.getTime() - today.getTime()) / 86400000);
   const months = Math.floor(days / 30.44);
-  const [color, icon, sub]: [string, IconName, string] =
-    days < 0 ? [c.red, 'alert-circle', 'Already past this date · ask your pharmacist']
-      : days <= 30 ? [c.orange, 'hourglass', days === 0 ? 'Expires today' : `Expires in ${days} day${days === 1 ? '' : 's'}`]
-        : [c.green, 'circle-check',
-          months >= 12 ? `Good for ${Math.floor(months / 12)} yr${months >= 24 ? 's' : ''}${months % 12 ? ` ${months % 12} mo` : ''}`
-            : `Good for ${months} month${months === 1 ? '' : 's'}`];
-  return <Preview testID="expiry-preview" icon={icon} color={color} big={`${d ? `${Number(d)} ` : ''}${MONTHS[Number(m) - 1]} ${y}`}
-    sub={`${d ? '' : 'End of month · '}${sub}`} />;
+  const status = days < 0 ? { text: 'Already past this date · ask your pharmacist', color: c.red, soft: c.redSoft }
+    : days <= 30 ? { text: days === 0 ? 'Expires today' : `Expires in ${days} day${days === 1 ? '' : 's'}`, color: c.orange, soft: c.orangeSoft }
+      : { text: months >= 12 ? `Good for ${Math.floor(months / 12)} yr${months >= 24 ? 's' : ''}${months % 12 ? ` ${months % 12} mo` : ''}`
+        : `Good for ${months} month${months === 1 ? '' : 's'}`, color: c.green, soft: c.greenSoft };
+  const s = season(Number(m));
+  return <Preview testID="expiry-preview" mood={s} big={`${d ? `${Number(d)} ` : ''}${MONTHS[Number(m) - 1]} ${y}`}
+    sub={`${s.label}${d ? '' : ' · end of month'}`} status={status} />;
 }
 
 export const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -195,5 +212,7 @@ const st = StyleSheet.create({
   item: { height: ITEM, alignItems: 'center', justifyContent: 'center' },
   fade: { position: 'absolute', left: 0, right: 0, height: ITEM * 1.6 },
   clear: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
-  preview: { borderRadius: radius.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  preview: { borderRadius: radius.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden' },
+  emoji: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 8px -3px rgba(42,29,24,0.35)' },
+  status: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
 });

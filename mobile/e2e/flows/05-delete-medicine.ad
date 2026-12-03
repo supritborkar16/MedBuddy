@@ -1,0 +1,30 @@
+context platform=android
+# A medicine added by mistake can be deleted from its page, after a confirmation. Adds its own medicine first,
+# so it never touches the user's list.
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'text="Pinned"' 30000
+wait 'label="Medicines"' 10000
+press 'label="Medicines"'
+wait 'id="add-medicine"' 10000
+press 'id="add-medicine"'
+wait 'id="search-input"' 10000
+fill 'id="search-input"' "Crocin Advance"
+wait 'id="result-Crocin Advance"' 10000
+press 'id="result-Crocin Advance"'
+wait 'id="confirm-ingredients"' 10000
+press 'id="confirm-ingredients"'
+wait 'id="add-and-check"' 10000
+press 'id="add-and-check"'
+wait 'id="result-done-header"' 15000
+press 'id="result-done-header"'
+wait 'id="med-Crocin Advance"' 10000
+press 'id="med-Crocin Advance"'
+wait 'id="medication-screen"' 10000
+scroll down --until 'id="medication-delete"'
+wait 'id="medication-delete"' 10000
+press 'id="medication-delete"'
+wait 'text="Delete Crocin Advance?"' 10000
+wait 'text="Delete"' 10000
+press 'text="Delete"'
+wait 'id="add-medicine"' 10000
+wait absent 'id="med-Crocin Advance"' 10000

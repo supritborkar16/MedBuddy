@@ -57,6 +57,24 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
       ]);
   }
 
+  /** For a medicine added by mistake. Always asks first; a finished one keeps its history unless deleted. */
+  function remove() {
+    const name = m.product.brand_name;
+    Alert.alert(`Delete ${name}?`,
+      active
+        ? `${name} is removed from your medicines with its schedule, reminders and dose history. Use “Mark as finished” instead if you really took it and want to keep the record.`
+        : `${name} is removed from Past and from your timeline, with its dose history. This cannot be undone.`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: async () => {
+          try {
+            await api.deleteMedication(m.id);
+            await syncReminders();
+            router.back();
+          } catch (e) { setMsg((e as Error).message); }
+        } },
+      ]);
+  }
+
   return (
     <Screen testID="medication-screen" back="Medicines" title={m.product.brand_name}>
       <T v="callout" color={c.fg2}>
@@ -83,9 +101,10 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
           <MedForm value={form} onChange={setForm} />
           {msg ? <Notice text={msg} tone={msg === 'Saved.' ? 'info' : 'error'} testID="medication-msg" /> : null}
           <Button title="Save" testID="medication-save" busy={busy} onPress={save} />
-          <Button title="Mark as finished" kind="danger" testID="medication-stop" onPress={stop} />
+          <Button title="Mark as finished" kind="plain" testID="medication-stop" onPress={stop} />
         </>
-      ) : null}
+      ) : msg ? <Notice text={msg} tone="error" testID="medication-msg" /> : null}
+      <Button title="Delete medicine" kind="danger" icon="trash" testID="medication-delete" onPress={remove} />
     </Screen>
   );
 }

@@ -52,6 +52,7 @@ export const api = {
   updateMedication: (id: number, body: Partial<MedicationInput>) =>
     call<Medication>(`/medications/${id}`, { method: 'PATCH', body }),
   stopMedication: (id: number) => call<Medication>(`/medications/${id}/stop`, { method: 'POST' }),
+  deleteMedication: (id: number) => call<null>(`/medications/${id}`, { method: 'DELETE' }),
   safety: () => call<CheckResult>('/safety'),
   batchCheck: (productId: number, batchNo: string) =>
     call<BatchCheck>(`/batch-check?product_id=${productId}&batch_no=${encodeURIComponent(batchNo)}`),

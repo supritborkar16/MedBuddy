@@ -5,7 +5,7 @@ import {
   AlarmClock, Archive, Bell, Calendar, CalendarClock, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
   CircleAlert, CircleCheck, CircleHelp, CircleX, Clock, CloudMoon, CloudSun, FileText, FlaskConical, Hand, Heart,
   Hourglass, Info, Layers, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Play, Plus, Search, Server,
-  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, TriangleAlert, User,
+  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, TriangleAlert, User,
 } from 'lucide-react-native';
 import { ComponentRef, ReactNode, useCallback, useRef, useState } from 'react';
 import {
@@ -31,7 +31,7 @@ const ICONS = {
   'phone-portrait': Smartphone, 'pill': PillGlyph, 'play': Play, 'search': Search, 'server': Server,
   'share-outline': Share, 'shield': Shield, 'shield-checkmark': ShieldCheck, 'square-outline': Square,
   'stats-chart': ChartColumn, 'stop-circle': Square, 'storefront': Store, 'sunny': Sun, 'time': Clock,
-  'time-outline': Clock, 'unknown': CircleHelp, 'warning': TriangleAlert,
+  'time-outline': Clock, 'trash': Trash2, 'unknown': CircleHelp, 'warning': TriangleAlert,
 } as const;
 export type IconName = keyof typeof ICONS;
 

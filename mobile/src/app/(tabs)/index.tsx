@@ -185,7 +185,7 @@ export default function SummaryScreen() {
           )}
         </>
       )}
-      <PickerSheet visible={!!editing} testID="dose-time-picker" title="Change dose time" icon="alarm"
+      <PickerSheet visible={!!editing} testID="dose-time-picker" title="Change dose time" icon="alarm" accent={c.indigo}
         preview={([h, m]) => <TimePreview hh={h} mm={m} />}
         note={editing ? `Moves ${editing.brand_name}’s daily ${editing.time} dose and its reminder. Other times stay as they are.` : undefined}
         columns={[{ key: 'hour', label: 'Hour', options: HOURS }, { key: 'minute', label: 'Minute', options: MINUTES }]}

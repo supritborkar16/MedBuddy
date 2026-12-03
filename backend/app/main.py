@@ -200,6 +200,14 @@ def medication_update(db: DB, mid: int, body: MedPatch):
     return med_out(m)
 
 
+@app.delete("/medications/{mid}", status_code=204)
+def medication_delete(db: DB, mid: int):
+    """Remove a medicine added by mistake: its schedule, dose logs (FK cascade) and timeline entries go with it.
+    The app asks for confirmation first; "Mark as finished" stays the way to keep a record of a real course."""
+    db.delete(_med(db, mid))
+    db.commit()
+
+
 @app.post("/medications/{mid}/stop")
 def medication_stop(db: DB, mid: int):
     m = _med(db, mid)

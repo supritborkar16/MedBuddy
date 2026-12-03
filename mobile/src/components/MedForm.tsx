@@ -84,7 +84,7 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
         </Pressable>
       </View>
 
-      <PickerSheet visible={picker === 'time'} testID="time-picker" title="Reminder time" icon="alarm"
+      <PickerSheet visible={picker === 'time'} testID="time-picker" title="Reminder time" icon="alarm" accent={c.indigo}
         preview={([h, m]) => <TimePreview hh={h} mm={m} />}
         columns={[{ key: 'hour', label: 'Hour', options: HOURS }, { key: 'minute', label: 'Minute', options: MINUTES }]}
         value={['09', '00']} onCancel={() => setPicker(null)}

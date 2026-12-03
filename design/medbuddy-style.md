@@ -273,3 +273,7 @@ Only inside text and controls: dose status (`circle-check` taken · `circle-x` s
 - Don't put cards or long content inside glass.
 - Don't add heavy drop shadows to cards; elevation comes from the hairline edge.
 - Don't use pure white as the screen background.
+
+### Picker previews
+Time and expiry pickers share one preview card: a translucent mood tint + emoji (time of day 🌅 ☀️ 🌇 🌙;
+expiry month by India's seasons ❄️ 🌞 🌧️ 🍂). Decorative, pickers only; expiry status stays a green / amber / red pill.
