@@ -1,5 +1,7 @@
 <title>MedBuddy Concept Screens</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<script type="module" src="https://unpkg.com/ionicons@7.4.0/dist/ionicons/ionicons.esm.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
 <style>
 /* Layout: a light canvas with four iPhone-sized screens in a wrapping row, Apple Health grouped-list language inside each. */
 :root {
@@ -200,26 +202,67 @@ body {
 .source code { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 11px; }
 .disclaimer { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--fg2); margin: 18px 4px 0; }
 
-/* Timeline */
-.seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--fill); border-radius: 9px; padding: 2px; margin-bottom: 4px; }
-.seg button { border: 0; background: transparent; font: 600 13px var(--font); color: var(--fg); padding: 6px 0; border-radius: 7px; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.chart { margin-top: 12px; }
-.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-.chart .grid { stroke: var(--sep); stroke-width: 1; stroke-dasharray: 2 3; }
-.chart .axis { fill: var(--fg2); font-size: 10px; font-family: var(--font); }
-.chart .bar { fill: var(--med); }
-.chart .bar.miss { fill: var(--med-soft); }
-.chart .today { fill: var(--med); }
-.legend { display: flex; gap: 14px; font-size: 12px; color: var(--fg2); margin-top: 6px; }
-.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-.tl { position: relative; padding-left: 22px; }
-.tl::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--sep); border-radius: 2px; }
-.tl-item { position: relative; padding: 4px 0 14px; }
-.tl-item::before { content: ""; position: absolute; left: -21px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--dot, var(--med)); box-shadow: 0 0 0 3px var(--bg); }
-.tl-item .t-date { font-size: 12px; color: var(--fg2); font-variant-numeric: tabular-nums; }
-.tl-item .t-title { font-size: 15px; font-weight: 500; }
-.tl-item .t-sub { font-size: 13px; color: var(--fg2); }
+/* Timeline: dose calendar (contribution graph) */
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.stats3 b { display: block; font-family: var(--font-round); font-size: 20px; font-variant-numeric: tabular-nums; }
+.stats3 span { font-size: 11px; color: var(--fg2); }
+.heat { display: flex; gap: 3px; }
+.heat .wd { display: grid; grid-template-rows: 12px repeat(7, 12px); gap: 3px; font-size: 9px; color: var(--fg3); width: 10px; }
+.heat .wk { display: grid; grid-auto-flow: column; grid-template-rows: 12px repeat(7, 12px); gap: 3px; }
+.heat .mo { font-size: 9px; color: var(--fg3); white-space: nowrap; width: 12px; overflow: visible; }
+.cell { width: 12px; height: 12px; border-radius: 3px; border: 0; padding: 0; background: var(--fill); cursor: pointer; display: inline-block; }
+.cell[data-l="1"] { background: color-mix(in srgb, var(--med) 28%, transparent); }
+.cell[data-l="2"] { background: color-mix(in srgb, var(--med) 50%, transparent); }
+.cell[data-l="3"] { background: color-mix(in srgb, var(--med) 75%, transparent); }
+.cell[data-l="4"] { background: var(--med); }
+.cell.future { background: none; outline: 1px dashed var(--sep); outline-offset: -1px; cursor: default; }
+.cell.today { box-shadow: inset 0 0 0 1.5px var(--fg); }
+.cell[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 1px; }
+.heat-legend { display: flex; justify-content: flex-end; align-items: center; gap: 3px; font-size: 11px; color: var(--fg3); margin-top: 8px; }
+.heat-legend .cell { width: 10px; height: 10px; cursor: default; }
+.dayd { margin-top: 12px; border-top: .5px solid var(--sep); padding-top: 10px; }
+.dayd h3 { margin: 0 0 2px; font-size: 15px; display: flex; justify-content: space-between; }
+.dayd h3 span { color: var(--fg2); font-weight: 500; font-size: 13px; }
+.dayd .ing { align-items: center; }
+.dayd .ing .dose-time { width: 40px; }
+.dayd .ing span.n { flex: 1; color: var(--fg); }
+
+/* Timeline: health journal */
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 10px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; border: 0; background: var(--card); color: var(--fg); font: 500 13px var(--font); padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); font-weight: 600; }
+.journal { position: relative; padding-left: 40px; }
+.journal::before { content: ""; position: absolute; left: 15px; top: 4px; bottom: 4px; width: 2px; background: var(--sep); border-radius: 2px; }
+.mhead { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 0 0 8px -40px; padding: 8px 2px 4px; font-size: 13px; font-weight: 700; color: var(--fg2); text-transform: uppercase; letter-spacing: .02em; }
+.ev { position: relative; margin-bottom: 10px; }
+.ev .dot { position: absolute; left: -40px; top: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; box-shadow: 0 0 0 3px var(--bg); background: var(--c-soft); color: var(--c); }
+.ev .card { padding: 10px 12px; }
+.ev .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--fg2); }
+.ev h4 { margin: 2px 0 2px; font-size: 15px; font-weight: 600; }
+.ev p { margin: 0; font-size: 13px; color: var(--fg2); line-height: 1.4; }
+.ev .ing { font-size: 13px; padding: 6px 0; }
+.ev .tag { margin-top: 8px; }
+.gap { position: relative; font-size: 12px; color: var(--fg3); margin: 2px 0 12px; }
+.gap::before { content: ""; position: absolute; left: -27px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--fg3); box-shadow: 0 -9px 0 var(--fg3), 0 9px 0 var(--fg3); }
+.ev[hidden], .gap[hidden] { display: none; }
+.sharebtn { position: absolute; left: 16px; right: 16px; bottom: 92px; width: auto; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 8px 20px -6px rgba(0,0,0,.35); }
+
+/* Tab icon options board */
+.iconboard { display: grid; gap: 14px; }
+.iconboard h2 { margin: 0; font-size: 22px; }
+.iconboard p { margin: 0; color: var(--fg2); font-size: 15px; }
+.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.set { background: var(--card); border: 2px solid transparent; border-radius: 14px; padding: 12px 14px; text-align: left; font: inherit; color: inherit; cursor: pointer; display: grid; gap: 10px; }
+.set[aria-pressed="true"] { border-color: var(--med); }
+.set .nm { font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; }
+.set .nm span { font-weight: 400; font-size: 12px; color: var(--fg2); }
+.set .row4 { display: grid; grid-template-columns: repeat(4, 1fr); }
+.set .pair { display: grid; justify-items: center; gap: 4px; font-size: 10px; color: var(--fg2); }
+.set .pair > span:first-child { display: flex; gap: 8px; }
+.set .pair .off { color: var(--gray); }
+.set .pair .on { color: var(--tc, var(--med)); }
+.styles { display: flex; gap: 6px; }
 
 /* Tab bar */
 .tabbar {
@@ -229,8 +272,9 @@ body {
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
 }
 .tab { display: grid; justify-items: center; gap: 2px; font-size: 10px; font-weight: 500; color: var(--gray); }
-.tab svg { width: 24px; height: 24px; }
-.tab.on { color: var(--med); }
+.tab .ti, .set .ti { font-size: 25px; line-height: 25px; height: 25px; display: grid; place-items: center; }
+.tab .ti.mdi::before, .set .ti.mdi::before { font-size: 25px; }
+.tab.on { color: var(--tc, var(--med)); }
 .homebar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: var(--fg); opacity: .85; }
 
 .toast { position: absolute; left: 16px; right: 16px; bottom: 96px; background: var(--fg); color: var(--bg); border-radius: 12px; padding: 11px 14px; font-size: 14px; font-weight: 500; }
@@ -257,7 +301,7 @@ body {
   <header class="intro">
     <div class="eyebrow">Concept · Solvathon 2026</div>
     <h1>MedBuddy, in the style of Apple Health</h1>
-    <p>Four screens from the first build: today's doses, adding a medicine by search, the safety check that runs on every add, and the medication timeline. Grouped cards on a soft grey ground, one colour per category, large titles and quiet type. Tap a dose to log it, or type in the search box.</p>
+    <p>Four screens from the first build: today's doses, adding a medicine by search, the safety check that runs on every add, and the timeline (dose calendar plus health journal). Below them, tab bar icon options you can switch between. Grouped cards on a soft grey ground, one colour per category, large titles and quiet type. Tap a dose to log it, or type in the search box.</p>
     <p class="note">All medicines, people and record IDs on this page are synthetic examples.</p>
   </header>
 
@@ -314,12 +358,7 @@ body {
             <div class="sub">32 of 35 doses logged as taken.</div>
           </div>
         </div>
-        <nav class="tabbar" aria-label="Tabs">
-          <div class="tab on"><svg><use href="#i-summary"/></svg>Summary</div>
-          <div class="tab"><svg><use href="#i-list"/></svg>Medicines</div>
-          <div class="tab"><svg><use href="#i-shield"/></svg>Safety</div>
-          <div class="tab"><svg><use href="#i-chart"/></svg>Timeline</div>
-        </nav>
+        <nav class="tabbar" aria-label="Tabs" data-on="0"></nav>
         <div class="toast" id="toast" hidden></div>
         <div class="homebar"></div>
       </div></div>
@@ -348,12 +387,7 @@ body {
             <button class="btn primary" type="button">Add and Check Safety</button>
           </div>
         </div>
-        <nav class="tabbar" aria-label="Tabs">
-          <div class="tab"><svg><use href="#i-summary"/></svg>Summary</div>
-          <div class="tab on"><svg><use href="#i-list"/></svg>Medicines</div>
-          <div class="tab"><svg><use href="#i-shield"/></svg>Safety</div>
-          <div class="tab"><svg><use href="#i-chart"/></svg>Timeline</div>
-        </nav>
+        <nav class="tabbar" aria-label="Tabs" data-on="1"></nav>
         <div class="homebar"></div>
       </div></div>
       <div class="caption"><b>Add Medicine</b><span>Autocomplete returns the closest products. You choose one and confirm what it contains. Pan 40 and Pan-D stay separate products.</span></div>
@@ -417,12 +451,7 @@ body {
 
           <div class="disclaimer"><svg class="ico" style="color:var(--gray)"><use href="#i-info"/></svg><span>MedBuddy supports your decisions and does not replace advice. Do not start, stop or change a medicine on your own. Consult your doctor or pharmacist.</span></div>
         </div>
-        <nav class="tabbar" aria-label="Tabs">
-          <div class="tab"><svg><use href="#i-summary"/></svg>Summary</div>
-          <div class="tab"><svg><use href="#i-list"/></svg>Medicines</div>
-          <div class="tab on"><svg><use href="#i-shield"/></svg>Safety</div>
-          <div class="tab"><svg><use href="#i-chart"/></svg>Timeline</div>
-        </nav>
+        <nav class="tabbar" aria-label="Tabs" data-on="2"></nav>
         <div class="homebar"></div>
       </div></div>
       <div class="caption"><b>Safety Check</b><span>Three outcomes only, never "safe". Severity, evidence and relevance are separate fields, and every finding names its source record.</span></div>
@@ -432,79 +461,119 @@ body {
     <div class="screen">
       <div class="phone"><div class="display">
         <div class="status"><span>9:41</span><span class="island"></span><span class="sys"><i></i></span></div>
-        <div class="scroll">
-          <div class="navtop"><span class="back">‹ Summary</span><span></span></div>
+        <div class="scroll" style="padding-bottom:84px">
+          <div class="navtop"><span class="back">‹ Summary</span><button class="snooze" type="button">+ Event</button></div>
           <div class="large-title">Timeline</div>
-          <div class="seg" role="group" aria-label="Range">
-            <button type="button" aria-pressed="false">D</button>
-            <button type="button" aria-pressed="true">W</button>
-            <button type="button" aria-pressed="false">M</button>
-            <button type="button" aria-pressed="false">6M</button>
-          </div>
 
           <div class="card">
-            <div class="date-eyebrow" style="text-transform:none; letter-spacing:0">Doses taken</div>
-            <div class="big" style="margin-top:2px"><strong>32</strong><small>of 35</small></div>
-            <div class="sub">27 Nov – 3 Dec 2026</div>
-            <div class="chart">
-              <svg viewBox="0 0 300 140" role="img" aria-label="Doses taken per day over the last 7 days, out of 5 scheduled">
-                <!-- y scale: 5 doses = 110px tall, baseline at y=120 -->
-                <line class="grid" x1="0" x2="276" y1="10" y2="10"/>
-                <line class="grid" x1="0" x2="276" y1="65" y2="65"/>
-                <line class="grid" x1="0" x2="276" y1="120" y2="120"/>
-                <text class="axis" x="282" y="13">5</text>
-                <text class="axis" x="282" y="68">2.5</text>
-                <text class="axis" x="282" y="123">0</text>
-                <!-- each bar: scheduled 5 (soft) behind taken (solid) -->
-                <g>
-                  <rect class="bar miss" x="8"   y="10" width="24" height="110" rx="5"/><rect class="bar" x="8"   y="10" width="24" height="110" rx="5"/>
-                  <rect class="bar miss" x="48"  y="10" width="24" height="110" rx="5"/><rect class="bar" x="48"  y="32" width="24" height="88"  rx="5"/>
-                  <rect class="bar miss" x="88"  y="10" width="24" height="110" rx="5"/><rect class="bar" x="88"  y="10" width="24" height="110" rx="5"/>
-                  <rect class="bar miss" x="128" y="10" width="24" height="110" rx="5"/><rect class="bar" x="128" y="10" width="24" height="110" rx="5"/>
-                  <rect class="bar miss" x="168" y="10" width="24" height="110" rx="5"/><rect class="bar" x="168" y="32" width="24" height="88"  rx="5"/>
-                  <rect class="bar miss" x="208" y="10" width="24" height="110" rx="5"/><rect class="bar" x="208" y="10" width="24" height="110" rx="5"/>
-                  <rect class="bar miss" x="248" y="10" width="24" height="110" rx="5"/><rect class="bar" id="todayBar" x="248" y="76" width="24" height="44" rx="5"/>
-                </g>
-                <text class="axis" x="14"  y="136">F</text>
-                <text class="axis" x="54"  y="136">S</text>
-                <text class="axis" x="94"  y="136">S</text>
-                <text class="axis" x="133" y="136">M</text>
-                <text class="axis" x="174" y="136">T</text>
-                <text class="axis" x="213" y="136">W</text>
-                <text class="axis" x="254" y="136" style="font-weight:700; fill:var(--fg)">T</text>
-              </svg>
+            <div class="stats3">
+              <div><b>12 days</b><span>Current streak</span></div>
+              <div><b id="pct">94%</b><span>Doses taken</span></div>
+              <div><b>5</b><span>Doses a day</span></div>
             </div>
-            <div class="legend"><span><i style="background:var(--med)"></i>Taken</span><span><i style="background:var(--med-soft)"></i>Scheduled</span></div>
+            <div class="heat" role="group" aria-label="Doses taken per day, last 16 weeks">
+              <div class="wd"><span></span><span></span><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span></div>
+              <div class="wk" id="heat"></div>
+            </div>
+            <div class="heat-legend">Fewer <span class="cell"></span><span class="cell" data-l="1"></span><span class="cell" data-l="2"></span><span class="cell" data-l="3"></span><span class="cell" data-l="4"></span> All taken</div>
+            <div class="dayd" id="dayd"></div>
           </div>
 
-          <div class="group-label">Current</div>
-          <div class="list">
-            <div class="row"><div class="pill-ico med"><svg class="ico"><use href="#i-pill"/></svg></div><div class="row-main"><div class="row-title">Telma 40</div><div class="row-sub">Since 14 Mar 2026 · once daily</div></div><span class="tag green">97%</span></div>
-            <div class="row"><div class="pill-ico med"><svg class="ico"><use href="#i-pill"/></svg></div><div class="row-main"><div class="row-title">Glycomet 500</div><div class="row-sub">Since 2 Jun 2026 · twice daily</div></div><span class="tag orange">86%</span></div>
-            <div class="row"><div class="pill-ico med"><svg class="ico"><use href="#i-pill"/></svg></div><div class="row-main"><div class="row-title">Ecosprin 75</div><div class="row-sub">Since 2 Jun 2026 · once daily</div></div><span class="tag green">100%</span></div>
+          <div class="group-label" style="margin-left:2px">Health journal</div>
+          <div class="chips" id="chips" role="group" aria-label="Filter">
+            <button class="chip" type="button" data-f="all" aria-pressed="true">All</button>
+            <button class="chip" type="button" data-f="visit" aria-pressed="false">Doctor</button>
+            <button class="chip" type="button" data-f="med" aria-pressed="false">Medicines</button>
+            <button class="chip" type="button" data-f="lab" aria-pressed="false">Labs</button>
+            <button class="chip" type="button" data-f="pharmacy" aria-pressed="false">Pharmacy</button>
           </div>
 
-          <div class="group-label">History</div>
-          <div class="card">
-            <div class="tl">
-              <div class="tl-item"><div class="t-date">Today</div><div class="t-title">Added Combiflam</div><div class="t-sub">Safety check: 1 interaction found</div></div>
-              <div class="tl-item" style="--dot: var(--gray)"><div class="t-date">20 Nov 2026</div><div class="t-title">Finished Mox 500</div><div class="t-sub">Amoxicillin 500 mg · 7-day course</div></div>
-              <div class="tl-item" style="--dot: var(--orange)"><div class="t-date">13 Nov 2026</div><div class="t-title">Missed 2 evening doses</div><div class="t-sub">Glycomet 500 · snoozed, not logged</div></div>
-              <div class="tl-item" style="--dot: var(--gray); padding-bottom:2px"><div class="t-date">2 Jun 2026</div><div class="t-title">Started Glycomet 500 and Ecosprin 75</div><div class="t-sub">No interaction found in checked sources</div></div>
+          <div class="journal">
+            <div class="mhead">December 2026</div>
+            <div class="ev" data-k="med" style="--c:var(--red);--c-soft:var(--red-soft)">
+              <div class="dot"><ion-icon name="add-circle"></ion-icon></div>
+              <div class="card"><div class="meta"><span>Today</span></div>
+                <h4>Added Combiflam</h4><p>Ibuprofen 400 mg + Paracetamol 325 mg</p>
+                <span class="tag red">Interaction found · see Safety</span></div>
+            </div>
+
+            <div class="mhead">November 2026</div>
+            <div class="ev" data-k="lab" style="--c:#AF52DE;--c-soft:rgba(175,82,222,.16)">
+              <div class="dot"><ion-icon name="flask"></ion-icon></div>
+              <div class="card"><div class="meta"><span>28 Nov · 10:30</span><span>Thyrocare</span></div>
+                <h4>Lab report: HbA1c panel</h4>
+                <div class="ing"><span>HbA1c</span><span>7.1 % (was 7.8)</span></div>
+                <div class="ing"><span>Fasting glucose</span><span>128 mg/dL</span></div>
+                <span class="tag gray"><ion-icon name="document-attach"></ion-icon> report.pdf</span></div>
+            </div>
+            <div class="ev" data-k="med" style="--c:var(--gray);--c-soft:var(--gray-soft)">
+              <div class="dot"><ion-icon name="stop-circle"></ion-icon></div>
+              <div class="card"><div class="meta"><span>20 Nov</span></div>
+                <h4>Finished Mox 500</h4><p>Amoxicillin 500 mg · 7-day course, 21 of 21 doses</p></div>
+            </div>
+            <div class="ev" data-k="med" style="--c:var(--orange);--c-soft:var(--orange-soft)">
+              <div class="dot"><ion-icon name="alert-circle"></ion-icon></div>
+              <div class="card"><div class="meta"><span>13 – 14 Nov</span></div>
+                <h4>Missed 2 evening doses</h4><p>Glycomet 500 · snoozed, not logged.<br>Note: "Travelling to Pune."</p></div>
+            </div>
+            <div class="ev" data-k="visit" style="--c:var(--blue);--c-soft:color-mix(in srgb, var(--blue) 16%, transparent)">
+              <div class="dot"><ion-icon name="medkit"></ion-icon></div>
+              <div class="card"><div class="meta"><span>13 Nov · 17:30</span><span>Clinic</span></div>
+                <h4>Dr. S. Mehta · General physician</h4><p>Throat infection. Prescribed Mox 500 for 7 days.</p></div>
+            </div>
+
+            <div class="gap">5 months with no events</div>
+
+            <div class="mhead">June 2026</div>
+            <div class="ev" data-k="med" style="--c:var(--green);--c-soft:var(--green-soft)">
+              <div class="dot"><ion-icon name="play-circle"></ion-icon></div>
+              <div class="card"><div class="meta"><span>2 Jun</span></div>
+                <h4>Started Glycomet 500 and Ecosprin 75</h4>
+                <div class="ing"><span>Glycomet 500</span><span>14:00, 21:00</span></div>
+                <div class="ing"><span>Ecosprin 75</span><span>21:00</span></div>
+                <span class="tag gray">No interaction found in checked sources</span></div>
+            </div>
+            <div class="ev" data-k="pharmacy" style="--c:var(--med);--c-soft:var(--med-soft)">
+              <div class="dot"><ion-icon name="storefront"></ion-icon></div>
+              <div class="card"><div class="meta"><span>2 Jun · 18:10</span><span>Apollo Pharmacy</span></div>
+                <h4>Pharmacy visit</h4>
+                <div class="ing"><span>Glycomet 500 × 60</span><span>Batch GL2304 · exp 03/28</span></div>
+                <div class="ing"><span>Ecosprin 75 × 30</span><span>Batch EC1187 · exp 01/28</span></div></div>
+            </div>
+            <div class="ev" data-k="visit" style="--c:var(--blue);--c-soft:color-mix(in srgb, var(--blue) 16%, transparent)">
+              <div class="dot"><ion-icon name="medkit"></ion-icon></div>
+              <div class="card"><div class="meta"><span>1 Jun · 11:00</span><span>Follow-up</span></div>
+                <h4>Dr. A. Rao · Endocrinology</h4><p>Type 2 diabetes. Repeat HbA1c in 3 months.</p>
+                <span class="tag med">Prescribed: Glycomet 500, Ecosprin 75</span></div>
+            </div>
+
+            <div class="gap">2 months later</div>
+
+            <div class="mhead">March 2026</div>
+            <div class="ev" data-k="med" style="--c:var(--green);--c-soft:var(--green-soft)">
+              <div class="dot"><ion-icon name="play-circle"></ion-icon></div>
+              <div class="card"><div class="meta"><span>14 Mar</span></div>
+                <h4>Started Telma 40 and Pan 40</h4><p>Morning, 08:00</p></div>
             </div>
           </div>
         </div>
-        <nav class="tabbar" aria-label="Tabs">
-          <div class="tab"><svg><use href="#i-summary"/></svg>Summary</div>
-          <div class="tab"><svg><use href="#i-list"/></svg>Medicines</div>
-          <div class="tab"><svg><use href="#i-shield"/></svg>Safety</div>
-          <div class="tab on"><svg><use href="#i-chart"/></svg>Timeline</div>
-        </nav>
+        <button class="btn primary sharebtn" type="button"><ion-icon name="share-outline"></ion-icon> Share timeline with doctor</button>
+        <nav class="tabbar" aria-label="Tabs" data-on="3"></nav>
         <div class="homebar"></div>
       </div></div>
-      <div class="caption"><b>Timeline</b><span>Adherence by day, current medicines with their own rates, and a history of starts, finished courses and missed doses.</span></div>
+      <div class="caption"><b>Timeline</b><span>A GitHub-style dose calendar (tap a day to see each dose), then a health journal of visits, labs, pharmacy trips and medicine changes to show your doctor.</span></div>
     </div>
 
+  </section>
+
+  <section class="iconboard" aria-label="Tab bar icon options">
+    <h2>Tab bar icons</h2>
+    <p>Pick a set and it applies to all four phones above. Outline when not selected, filled when selected, like iOS. Every set comes from <code>@expo/vector-icons</code>, which the app already has.</p>
+    <div class="styles" role="group" aria-label="Selected colour">
+      <button class="chip" type="button" data-style="mono" aria-pressed="true">One colour</button>
+      <button class="chip" type="button" data-style="multi" aria-pressed="false">Colour per tab</button>
+    </div>
+    <div class="sets" id="sets"></div>
   </section>
 </div>
 
@@ -524,8 +593,7 @@ body {
     document.getElementById('ringProg').setAttribute('stroke-dashoffset', (C * (1 - taken / TOTAL)).toFixed(1));
     var next = checks.find(function (b) { return b.getAttribute('aria-pressed') !== 'true'; });
     document.getElementById('nextDose').textContent = next ? 'Next: ' + next.dataset.name + ' at ' + next.dataset.time : 'All doses logged for today';
-    var bar = document.getElementById('todayBar'); var h = 110 * taken / TOTAL;
-    bar.setAttribute('height', h); bar.setAttribute('y', 120 - h);
+    if (window.mbToday) window.mbToday(checks.map(function (b) { return b.getAttribute('aria-pressed') === 'true'; }));
   }
   checks.forEach(function (b) {
     b.addEventListener('click', function () {
@@ -590,9 +658,99 @@ body {
   });
   render();
 
-  // ---- Segmented control (screen 4, visual only)
-  document.querySelectorAll('.seg button').forEach(function (b, _, all) {
-    b.addEventListener('click', function () { all.forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); });
+  // ---- Dose calendar (screen 4): 16 weeks ending today, synthetic data
+  var MEDS = [['08:00', 'Telma 40'], ['08:00', 'Pan 40'], ['14:00', 'Glycomet 500'], ['21:00', 'Glycomet 500'], ['21:00', 'Ecosprin 75']];
+  var today = new Date(2026, 11, 3), WEEKS = 16;
+  var start = new Date(today); start.setDate(start.getDate() - today.getDay() - (WEEKS - 1) * 7);
+  var seed = 11; function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+  var heat = document.getElementById('heat'), dayd = document.getElementById('dayd');
+  var days = [], selCell = null, lastMonth = -1, todayDay = null;
+  function fmt(d) { return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function nTaken(st) { return st.filter(function (x) { return x === 'taken'; }).length; }
+  function level(st) { return [0, 1, 1, 2, 3, 4][nTaken(st)]; }
+  for (var w = 0; w < WEEKS; w++) {
+    var d0 = new Date(start); d0.setDate(d0.getDate() + w * 7);
+    var mo = document.createElement('span'); mo.className = 'mo';
+    mo.textContent = d0.getMonth() !== lastMonth ? d0.toLocaleDateString('en', { month: 'short' }) : '';
+    lastMonth = d0.getMonth(); heat.appendChild(mo);
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(d0); d.setDate(d.getDate() + i);
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'cell';
+      heat.appendChild(c);
+      if (d > today) { c.className += ' future'; c.disabled = true; c.setAttribute('aria-label', 'Upcoming'); continue; }
+      var travel = d.getMonth() === 10 && (d.getDate() === 13 || d.getDate() === 14);
+      var mox = d >= new Date(2026, 10, 14) && d <= new Date(2026, 10, 20);
+      var st = MEDS.map(function (_, j) { return travel && j === 3 ? 'missed' : rnd() < .05 ? (rnd() < .5 ? 'skipped' : 'missed') : 'taken'; });
+      var day = { d: d, st: st, cell: c, extra: mox ? [['08:00', 'Mox 500'], ['14:00', 'Mox 500'], ['21:00', 'Mox 500']] : [] };
+      if (+d === +today) { c.className += ' today'; todayDay = day; }
+      c.setAttribute('data-l', level(st)); c.setAttribute('aria-label', fmt(d) + ', ' + nTaken(st) + ' of ' + st.length + ' doses');
+      days.push(day);
+      c.addEventListener('click', show.bind(null, day));
+    }
+  }
+  function show(day) {
+    if (selCell) selCell.setAttribute('aria-pressed', 'false');
+    selCell = day.cell; selCell.setAttribute('aria-pressed', 'true');
+    var cls = { taken: 'green', missed: 'red', skipped: 'orange', due: 'gray' };
+    function row(time, name, status) {
+      return '<div class="ing"><span class="dose-time">' + time + '</span><span class="n">' + name + '</span><span class="tag ' + cls[status] + '">' + status[0].toUpperCase() + status.slice(1) + '</span></div>';
+    }
+    dayd.innerHTML = '<h3>' + fmt(day.d) + '<span>' + nTaken(day.st) + ' of ' + day.st.length + ' doses</span></h3>' +
+      MEDS.map(function (m, j) { return row(m[0], m[1], day.st[j]); }).join('') +
+      day.extra.map(function (m) { return row(m[0], m[1], 'taken'); }).join('');
+  }
+  // Summary screen's dose checkboxes drive today's square.
+  window.mbToday = function (pressed) {
+    todayDay.st = pressed.map(function (p) { return p ? 'taken' : 'due'; });
+    todayDay.cell.setAttribute('data-l', level(todayDay.st));
+    var all = 0, taken = 0;
+    days.forEach(function (x) { all += x.st.length; taken += nTaken(x.st); });
+    document.getElementById('pct').textContent = Math.round(100 * taken / all) + '%';
+    show(todayDay);
+  };
+  refresh();
+
+  document.getElementById('chips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return; var f = b.dataset.f;
+    this.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+    document.querySelectorAll('.journal .ev').forEach(function (ev) { ev.hidden = f !== 'all' && ev.dataset.k !== f; });
+    document.querySelectorAll('.journal .gap').forEach(function (g) { g.hidden = f !== 'all'; });
   });
+
+  // ---- Tab bar icon sets: [library, filled, outline]. ion = Ionicons, mdi = MaterialCommunityIcons (both in @expo/vector-icons).
+  var TABS = ['Summary', 'Medicines', 'Safety', 'Timeline'];
+  var TAB_COLOURS = ['var(--red)', 'var(--med)', 'var(--orange)', '#AF52DE'];
+  var SETS = [
+    { name: 'Classic', note: 'in the app now', icons: [['ion', 'heart', 'heart-outline'], ['ion', 'medkit', 'medkit-outline'], ['ion', 'shield', 'shield-outline'], ['ion', 'calendar', 'calendar-outline']] },
+    { name: 'Pill & pulse', note: 'most literal', icons: [['mdi', 'heart-pulse', 'heart-pulse'], ['mdi', 'pill', 'pill'], ['mdi', 'shield-plus', 'shield-plus-outline'], ['mdi', 'timeline-clock', 'timeline-clock-outline']] },
+    { name: 'Health app', note: 'closest to iOS Health', icons: [['ion', 'heart', 'heart-outline'], ['mdi', 'pill-multiple', 'pill-multiple'], ['mdi', 'shield-alert', 'shield-alert-outline'], ['mdi', 'calendar-month', 'calendar-month-outline']] },
+    { name: 'Dashboard', note: 'safety as compare', icons: [['ion', 'grid', 'grid-outline'], ['mdi', 'bottle-tonic-plus', 'bottle-tonic-plus-outline'], ['ion', 'git-compare', 'git-compare-outline'], ['ion', 'time', 'time-outline']] },
+    { name: 'Daily', note: 'today first', icons: [['ion', 'today', 'today-outline'], ['ion', 'medical', 'medical-outline'], ['mdi', 'shield-half-full', 'shield-outline'], ['mdi', 'chart-timeline-variant', 'chart-timeline-variant']] }
+  ];
+  var setIdx = 0, multi = false;
+  function icon(lib, name, cls) {
+    return lib === 'ion' ? '<ion-icon class="ti ' + (cls || '') + '" name="' + name + '"></ion-icon>' : '<span class="ti mdi mdi-' + name + ' ' + (cls || '') + '"></span>';
+  }
+  function tint(i) { return multi ? ' style="--tc:' + TAB_COLOURS[i] + '"' : ''; }
+  function renderTabs() {
+    var set = SETS[setIdx].icons;
+    document.querySelectorAll('nav.tabbar').forEach(function (nav) {
+      var on = +nav.dataset.on;
+      nav.innerHTML = TABS.map(function (t, i) {
+        return '<div class="tab' + (i === on ? ' on' : '') + '"' + tint(i) + '>' + icon(set[i][0], i === on ? set[i][1] : set[i][2]) + t + '</div>';
+      }).join('');
+    });
+    document.getElementById('sets').innerHTML = SETS.map(function (s, k) {
+      return '<button type="button" class="set" data-k="' + k + '" aria-pressed="' + (k === setIdx) + '"><span class="nm">' + s.name + '<span>' + s.note + '</span></span><span class="row4">' +
+        s.icons.map(function (ic, i) { return '<span class="pair"' + tint(i) + '><span>' + icon(ic[0], ic[2], 'off') + icon(ic[0], ic[1], 'on') + '</span>' + TABS[i] + '</span>'; }).join('') + '</span></button>';
+    }).join('');
+  }
+  document.getElementById('sets').addEventListener('click', function (e) { var b = e.target.closest('.set'); if (b) { setIdx = +b.dataset.k; renderTabs(); } });
+  document.querySelector('.styles').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return; multi = b.dataset.style === 'multi';
+    this.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+    renderTabs();
+  });
+  renderTabs();
 })();
 </script>

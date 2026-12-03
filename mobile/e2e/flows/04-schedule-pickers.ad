@@ -1,0 +1,31 @@
+context platform=android
+# Regression for docs/bug-reports/2026-12-03-keyboard-hides-inputs: times and expiry come from pickers, and the
+# fields below the keyboard stay reachable. Nothing is saved, so the database is not changed.
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'label="Medicines"' 30000
+press 'label="Medicines"'
+wait 'id="add-medicine"' 10000
+press 'id="add-medicine"'
+wait 'id="search-input"' 10000
+fill 'id="search-input"' "Dolo 650"
+wait 'id="result-Dolo 650"' 10000
+press 'id="result-Dolo 650"'
+wait 'id="confirm-ingredients"' 10000
+press 'id="confirm-ingredients"'
+wait 'id="add-time"' 10000
+press 'id="add-time"'
+wait 'id="time-picker-hour-10"' 5000
+press 'id="time-picker-hour-10"'
+press 'id="time-picker-done"'
+wait 'id="time-10:00"' 5000
+wait 'id="field-batch"' 5000
+fill 'id="field-batch"' "DL2411"
+wait 'id="field-expiry"' 5000
+press 'id="field-expiry"'
+wait 'id="expiry-picker-month-10"' 5000
+press 'id="expiry-picker-month-10"'
+press 'id="expiry-picker-year-2028"'
+press 'id="expiry-picker-done"'
+wait 'text="Oct 2028"' 5000
+scroll down --until 'id="add-and-check"'
+close

@@ -8,14 +8,16 @@ Run:  python -m app.seed           (idempotent: rows that already exist are left
       python -m app.seed --reset   (also wipes personal data: medications, dose logs, "Not listed" products)
 """
 import sys
+from datetime import date
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .db import SessionLocal
 from .matching import normalise
+from .batches import batch_key
 from .models import (
-    VERIFIED, DatasetVersion, DrugClass, Ingredient, IngredientAlias, InteractionRule, Product,
+    VERIFIED, BatchAlert, DatasetVersion, DrugClass, Ingredient, IngredientAlias, InteractionRule, Product,
     ProductIngredient,
 )
 
@@ -87,6 +89,10 @@ ALLOPATHIC = {
     "methotrexate": ([], [], []),
     "sildenafil": (["PDE5 inhibitors"], [], ["citrate"]),
     "isosorbide mononitrate": (["Nitrates"], [("ismn", "common")], []),
+    "rifampicin": ([], [("rifampin", "synonym")], []),
+    "isoniazid": ([], [], []),
+    "pyrazinamide": ([], [], []),
+    "ethambutol": ([], [], ["hydrochloride"]),
 }
 Y = "ayurvedic"
 AYURVEDIC = {  # Sanskrit name: aliases (botanical, common)
@@ -186,6 +192,10 @@ BRANDS = [
     ("Folitrax 7.5", "7.5 mg", "tablet", "oral", "Ipca", [("methotrexate", 7.5, "mg")]),
     ("Manforce 50", "50 mg", "tablet", "oral", "Mankind", [("sildenafil citrate", 50, "mg")]),
     ("Monotrate 20", "20 mg", "tablet", "oral", None, [("isosorbide mononitrate", 20, "mg")]),
+    # Combipack: 1 rifampicin capsule, 1 isoniazid tablet, 2 pyrazinamide tablets, 1 ethambutol tablet (per unit).
+    ("AKT-4 Kit", "450 mg + 300 mg + 750 mg + 800 mg", "kit", "oral", "Lupin",
+     [("rifampicin", 450, "mg"), ("isoniazid", 300, "mg"), ("pyrazinamide", 750, "mg"),
+      ("ethambutol hydrochloride", 800, "mg")]),
 ]
 
 # Classical formulations (Ayurvedic Formulary of India). (name, form, [(herb, parts, part_used)])
@@ -318,9 +328,21 @@ RULES = [
     ((C, "Anticoagulants"), (I, "methika"), "minor", "case_report", "low",
      "Fenugreek has been reported to raise INR with warfarin.",
      "Tell your doctor you take fenugreek."),
+    # New rules go at the end: source_record_id is the position in this list.
+    ((C, "Anticoagulants"), (I, "rifampicin"), "major", "established", "high",
+     "Rifampicin strongly speeds up the breakdown of warfarin, apixaban and rivaroxaban, so they may stop working.",
+     "Consult your doctor before taking these together; the blood thinner or its monitoring may need to change."),
 ]
 
 SEED_SOURCE, SEED_VERSION = "MEDBUDDY_SEED", "dev-seed-1"
+BATCH_VERSION = "dev-batch-1"
+# Synthetic batch alerts so the feature can be tried end to end. NOT real regulator alerts: replace with an imported
+# CDSCO NSQ/spurious list (python -m app.batches) before anything ships.
+BATCH_ALERTS = [
+    ("SEED-B001", "Dolo 650", "DOL23-114", "Micro Labs", "NSQ", "Synthetic test alert: failed the dissolution test.", "2026-11-20"),
+    ("SEED-B002", "Combiflam", "CFM-2301", "Sanofi", "SPURIOUS", "Synthetic test alert: spurious product reported.", "2026-10-15"),
+    ("SEED-B003", "Pan 40", "PAN-0925", "Alkem", "RECALL", "Synthetic test alert: batch recalled by the maker.", "2026-09-02"),
+]
 
 
 def _get_or_add(db: Session, model, where: dict, **extra):
@@ -358,8 +380,12 @@ def seed(db: Session) -> None:
                        route=route, manufacturer=maker, verification_status=VERIFIED,
                        ingredients=[ProductIngredient(ingredient_id=ing[n].id, amount=a, unit=u, part_used=used)
                                     for n, a, u, used in parts]))
+    # A seed product replaces the bulk-catalogue row with the same name (the seed's composition is complete).
+    db.execute(text("DELETE FROM product p WHERE p.source IS NOT NULL AND p.search_name IN "
+                    "(SELECT search_name FROM product WHERE source IS NULL AND verification_status = 'VERIFIED') "
+                    "AND NOT EXISTS (SELECT 1 FROM medication m WHERE m.product_id = p.id)"))
 
-    dv = _get_or_add(db, DatasetVersion, {"source": SEED_SOURCE, "version": SEED_VERSION},
+    dv =_get_or_add(db, DatasetVersion, {"source": SEED_SOURCE, "version": SEED_VERSION},
                      licence_note="Hand-written development rules. Not clinically reviewed.")
     for n, (a, b, sev, ev, rel, mech, mgmt) in enumerate(RULES, 1):
         (at, ak), (bt, bk) = sorted([(t, (classes if t == C else ing)[k].id) for t, k in (a, b)])
@@ -367,14 +393,23 @@ def seed(db: Session) -> None:
                                           "subject_b_id": bk, "source": SEED_SOURCE},
                     severity=sev, evidence_level=ev, clinical_relevance=rel, mechanism=mech, management=mgmt,
                     source_record_id=f"SEED-{n:04d}", dataset_version_id=dv.id, review_status="UNREVIEWED")
+
+    bv = _get_or_add(db, DatasetVersion, {"source": SEED_SOURCE, "version": BATCH_VERSION},
+                     licence_note="Synthetic development batch alerts. Not real regulator data.")
+    for rid, brand, batch, maker, kind, reason, issued in BATCH_ALERTS:
+        _get_or_add(db, BatchAlert, {"source": SEED_SOURCE, "source_record_id": rid},
+                    brand_name=brand, search_name=normalise(brand), batch_no=batch, batch_key=batch_key(batch),
+                    manufacturer=maker, alert_type=kind, reason=reason, issued_on=date.fromisoformat(issued),
+                    dataset_version_id=bv.id, review_status="UNREVIEWED")
     db.commit()
 
 
 if __name__ == "__main__":
     with SessionLocal() as s:
         if "--reset" in sys.argv:
-            s.execute(text("TRUNCATE dose_log, medication RESTART IDENTITY CASCADE"))
-            s.execute(text("DELETE FROM product WHERE verification_status = 'UNVERIFIED'"))
+            s.execute(text("TRUNCATE dose_log, medication, journal_event RESTART IDENTITY CASCADE"))
+            # Keeps the bulk catalogue (source set); removes only "Not listed" entries.
+            s.execute(text("DELETE FROM product WHERE verification_status = 'UNVERIFIED' AND source IS NULL"))
             s.commit()
         seed(s)
         print("seeded:", s.query(Product).count(), "products,", s.query(Ingredient).count(), "ingredients,",

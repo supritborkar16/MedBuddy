@@ -100,10 +100,15 @@ def check_interactions(db: Session, products: list[Product], new: Product | None
         "interactions": interactions,
         "duplicates": duplicates,
         "unable_to_assess": [{"product_id": p.id, "brand_name": p.brand_name,
-                              "reason": "Unverified product: composition entered by you, waiting for review."
-                              if p.verification_status != VERIFIED else "No ingredient data."} for p in unable],
-        "checked_sources": [{"source": d.source, "version": d.version}
-                            for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))],
+                              "reason": "No ingredient data." if p.verification_status == VERIFIED
+                              else "Unverified product: composition entered by you, waiting for review."
+                              if p.source is None else
+                              "Unverified product from an online catalogue: its composition has not been checked."}
+                             for p in unable],
+        # Only datasets that hold interaction rules (not the product catalogue).
+        "checked_sources": [{"source": d.source, "version": d.version} for d in db.scalars(
+            select(DatasetVersion).where(DatasetVersion.id.in_(select(InteractionRule.dataset_version_id).distinct()))
+            .order_by(DatasetVersion.id))],
         "disclaimer": "MedBuddy supports your decisions and does not replace advice. Do not start, stop or "
                       "change a medicine on your own. Consult your doctor or pharmacist.",
     }

@@ -5,14 +5,15 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, object_session
 
 from . import schedule
+from .batches import ALERT_FOUND, check_batch
 from .db import get_db
 from .interactions import check_interactions
 from .matching import normalise, product_out, search
-from .models import UNVERIFIED, VERIFIED, DoseLog, Ingredient, Medication, Product, ProductIngredient
+from .models import UNVERIFIED, VERIFIED, DoseLog, Ingredient, JournalEvent, Medication, Product, ProductIngredient
 
 app = FastAPI(title="MedBuddy")
 # shortcut: open CORS and no auth for a single-user local prototype, lock down before any deployment
@@ -46,7 +47,14 @@ def med_out(m: Medication) -> dict:
             "start_date": m.start_date.isoformat(), "end_date": m.end_date and m.end_date.isoformat(),
             "batch_no": m.batch_no, "expiry_date": m.expiry_date and m.expiry_date.isoformat(),
             "expiry": schedule.expiry_status(m), "dose_text": m.dose_text, "times": m.times,
-            "check_outcome": m.check_outcome}
+            "check_outcome": m.check_outcome,
+            "batch_check": check_batch(object_session(m), m.product, m.batch_no)}
+
+
+@app.get("/batch-check")
+def batch_check(db: DB, product_id: int, batch_no: Annotated[str, Query(max_length=50)] = ""):
+    """Check a batch before saving it (the add screen calls this as the user types)."""
+    return check_batch(db, _product(db, product_id), batch_no)
 
 
 @app.get("/health")
@@ -85,8 +93,11 @@ def product_unlisted(db: DB, body: Unlisted):
 
 @app.get("/review-queue")
 def review_queue(db: DB):
+    """'Not listed' entries, plus bulk-catalogue products someone actually takes (not all ~250k of them)."""
+    used = select(Medication.product_id)
     return [product_out(p) for p in db.scalars(
-        select(Product).where(Product.verification_status == UNVERIFIED).order_by(Product.created_at))]
+        select(Product).where(Product.verification_status == UNVERIFIED,
+                              or_(Product.source.is_(None), Product.id.in_(used))).order_by(Product.created_at))]
 
 
 class VerifyIngredient(BaseModel):
@@ -257,6 +268,9 @@ def summary(db: DB):
                    "expiry_date": expiring[0].expiry_date.isoformat()} if expiring else None,
         "adherence_7d": schedule.adherence(week),
         "medication_count": len(meds),
+        "batch_alerts": [{"medication_id": m.id, "brand_name": m.product.brand_name, "batch_no": m.batch_no,
+                          "alerts": b["alerts"]}
+                         for m in meds if (b := check_batch(db, m.product, m.batch_no))["status"] == ALERT_FOUND],
     }
 
 
@@ -272,26 +286,64 @@ def timeline(db: DB, days: int = Query(7, ge=1, le=180)):
         day = [x for x in ds if x["scheduled_for"][:10] == d]
         by_day.append({"date": d, "scheduled": len(day), "taken": sum(x["status"] == "taken" for x in day),
                        "missed": sum(x["status"] == "missed" for x in day)})
+    def ev(d, kind, title, **kw):
+        return {"date": d, "kind": kind, "title": title, "subtitle": None, "detail": None, "time": None,
+                "place": None, "medication_id": None, "journal_id": None, **kw}
+
     events = []
     for m in all_meds:
-        events.append({"date": m.start_date.isoformat(), "kind": "added", "title": f"Added {m.product.brand_name}",
-                       "subtitle": m.check_outcome, "medication_id": m.id})
+        ings = " + ".join(f"{pi.ingredient.canonical_name} {schedule._amt(pi)}".strip() for pi in m.product.ingredients) \
+            or m.product.composition_text
+        events.append(ev(m.start_date.isoformat(), "added", f"Added {m.product.brand_name}", subtitle=m.check_outcome,
+                         detail=ings, medication_id=m.id))
         if m.end_date:
-            events.append({"date": m.end_date.isoformat(), "kind": "stopped",
-                           "title": f"Stopped {m.product.brand_name}", "subtitle": None, "medication_id": m.id})
+            events.append(ev(m.end_date.isoformat(), "stopped", f"Finished {m.product.brand_name}", detail=ings,
+                             medication_id=m.id))
     missed: dict[tuple, int] = {}
     for x in ds:
         if x["status"] == "missed":
             k = (x["scheduled_for"][:10], x["medication_id"], x["brand_name"])
             missed[k] = missed.get(k, 0) + 1
     for (d, mid, brand), n in missed.items():
-        events.append({"date": d, "kind": "missed", "title": f"Missed {n} dose{'s' * (n > 1)}",
-                       "subtitle": brand, "medication_id": mid})
-    events.sort(key=lambda e: (e["date"], e["kind"] != "missed"), reverse=True)
+        events.append(ev(d, "missed", f"Missed {n} dose{'s' * (n > 1)}", subtitle=brand, medication_id=mid))
+    for j in db.scalars(select(JournalEvent)):
+        events.append(ev(j.event_date.isoformat(), j.kind, j.title, detail=j.details, time=j.event_time,
+                         place=j.place, journal_id=j.id))
+    events.sort(key=lambda e: (e["date"], e["time"] or "", e["kind"] != "missed"), reverse=True)
     return {
         "start": start.isoformat(), "end": today.isoformat(), "by_day": by_day,
         "overall": schedule.adherence(ds),
         "current": [{**med_out(m), "adherence": schedule.adherence([x for x in ds if x["medication_id"] == m.id])}
                     for m in all_meds if m.status == "active"],
-        "events": events[:50],
+        "events": events[:200],
     }
+
+
+# ---------- health journal ----------
+
+class JournalIn(BaseModel):
+    kind: Literal["visit", "lab", "pharmacy", "note"]
+    event_date: date
+    event_time: HHMM | None = None
+    title: Text
+    place: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    details: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+
+
+@app.post("/journal", status_code=201)
+def journal_add(db: DB, body: JournalIn):
+    if body.event_date > schedule.now().date():
+        raise HTTPException(422, "The journal records what already happened; pick today or an earlier date")
+    j = JournalEvent(**{**body.model_dump(), "place": body.place or None, "details": body.details or None})
+    db.add(j)
+    db.commit()
+    return {"id": j.id, **body.model_dump()}
+
+
+@app.delete("/journal/{jid}", status_code=204)
+def journal_delete(db: DB, jid: int):
+    j = db.get(JournalEvent, jid)
+    if j is None:
+        raise HTTPException(404, "Journal entry not found")
+    db.delete(j)
+    db.commit()

@@ -103,7 +103,11 @@ Ayurvedic classical formulations (Triphala = amalaki + bibhitaki + haritaki).
 
 - **DDInter** (drug–drug interactions): CSV downloads from https://ddinter.scbdd.com/ → put them in `data/raw/ddinter/`. Inspect the real schema before designing the importer.
 - **Ingredients seed:** ~200 most-prescribed molecules; the National List of Essential Medicines and the Jan Aushadhi product list are free starting points.
-- **Indian brands:** for prototyping only, Kaggle scraped Indian-medicine datasets (unclear licence, has errors — never treat as verified).
+- **Indian brands:** for prototyping only, scraped Indian-medicine datasets (unclear licence, has errors — never treat as verified).
+  In use: `indian_medicine_data.csv` (~254k rows) from github.com/junioralive/Indian-Medicine-Dataset in
+  `data/raw/india_medicines/`, imported by `app/catalogue.py` as UNVERIFIED products (`product.source =
+  IN_MEDICINE_DATASET`, composition text only, no ingredient links). It keeps **at most two** composition parts, so
+  3+-drug products are cut off (its "Akt 4 Kit" lists 2 of 4 drugs). There is no free API for Indian brands.
 - **Ayurvedic formulations:** Ayurvedic Formulary of India / Ayurvedic Pharmacopoeia of India. Enter manually with herb, part used and proportion. Herb–drug evidence needs expert review and an evidence-level field.
 - Raw downloads stay in `data/raw/` and are not committed if their licence forbids redistribution.
 
@@ -113,10 +117,12 @@ Ayurvedic classical formulations (Triphala = amalaki + bibhitaki + haritaki).
 
 ```
 backend/    FastAPI app (app/), Alembic (alembic/), pytest (tests/)
-  app/models.py  matching.py  interactions.py  schedule.py  main.py  seed.py  ddinter.py
+  app/models.py  matching.py  interactions.py  schedule.py  main.py  seed.py  ddinter.py  catalogue.py
 mobile/     Expo app. Routes in src/app/ (tabs: Summary, Medicines, Safety, Timeline; add/ flow; medication/[id])
   e2e/flows/*.ad  agent-device test scripts     e2e/run.mjs  runner (resets DB per flow)
 design/     concept screens the UI follows      data/raw/ddinter/  DDInter CSVs (not committed)
+docs/bug-reports/  one folder per fixed bug (README + reported/before/after screenshots), written by the
+            test-driven-development skill (.claude/skills/) — use it whenever the user pastes a broken screen
 .mcp.json   registers the agent-device MCP server for Claude Code
 ```
 
@@ -125,7 +131,8 @@ Run (Windows, from the repo root; each in its own terminal):
 docker compose up -d
 cd backend && python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\alembic upgrade head && .venv\Scripts\python -m app.seed      # add --reset to wipe personal data
-.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+.venv\Scripts\python -m app.catalogue          # optional, ~80 s: India catalogue (seed first; idempotent)
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 .venv\Scripts\python -m pytest -q
 cd mobile && npm install && npx expo start          # then: npx tsc --noEmit ; npx expo lint
 npm run e2e                                          # METRO_PORT=xxxx if Metro isn't on 8081
@@ -148,6 +155,17 @@ agent-device close --session medbuddy
 ```
 
 Gotchas learned on this machine:
+- The app finds the API on the host Metro serves from (`expoConfig.hostUri`, port 8000); `EXPO_PUBLIC_API_URL`
+  overrides. A real phone needs the Windows Firewall rule "MedBuddy API (dev)" (inbound TCP 8000, LocalSubnet;
+  added 3 Dec 2026) because the Wi-Fi is a Public network. Without it requests are dropped silently (10 s timeout).
+- The agent-device daemon needs `adb` on its PATH (`%LOCALAPPDATA%\Android\Sdk\platform-tools`); if MCP `open`
+  says "adb not found", start the daemon from a shell that has it (e.g. run one CLI `open` with PATH set).
+- agent-device types through its own invisible test keyboard, so the soft keyboard never shows. To see keyboard
+  layout bugs: `adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME`
+  and type with `adb shell input text` (agent-device `type` fails while Gboard is active; `open` switches back).
+- If adb hangs and the emulator log says "A device attached to the system is not functioning", the emulator is
+  wedged: stop qemu/adb and cold-boot with `-no-snapshot-load`, then redo `adb reverse tcp:8081 tcp:8081` and
+  `adb reverse tcp:8000 tcp:8000` (needed whenever Metro reports 127.0.0.1 as its host).
 - Expo Go's package is `host.exp.exponent` (not "Expo Go"). `__expo_disable_fab=1` hides Expo Go's floating gear,
   which otherwise sits on top of header-right buttons.
 - Sessions are keyed by working directory unless you pass `--session`; always pass one.
@@ -194,5 +212,31 @@ Phases 1–5 are built in a first version. Phase 6 (OCR/QR) is not started, as d
   still not in `data/raw/ddinter/`. Licence still unchecked.
 - Mobile: all four tabs + add flow + "Not listed" + medicine detail (schedule, batch, expiry, finish) + daily local
   reminders. tsc and expo lint clean. 3 agent-device flows pass on the Android emulator.
+- 3 Dec 2026: India catalogue imported (243,537 unverified products; migration `0002` adds `product.source`;
+  review queue only lists catalogue products someone takes; search rewritten to use the trigram index, 6–170 ms).
+  Seed gained the 4 TB drugs, a complete AKT-4 Kit and a rifampicin + anticoagulants rule (31 tests). Mobile:
+  charcoal dark palette + navigation theme (tab icons were invisible), loading/error/retry states, fixed the
+  "Not listed" composition box (its style override made the text black on black). Checked in dark mode on the emulator.
+- 3 Dec 2026 (later): UI rebuilt from design/medbuddy-concept.html — own nav row + large titles (no native
+  headers), "Health app" tab icons with one colour per tab (Summary red, Medicines teal, Safety orange, Timeline
+  purple), Summary dose ring + one-tap check circles, Safety findings with stripe/facts/source rows. Timeline is
+  now a 16-week dose calendar (tap a day for its doses) + health journal (doctor visits, labs, pharmacy, notes:
+  `journal_event`, migration `0003`, `/journal` API, `app/journal/new.tsx`) + share-with-doctor. Reminder times and
+  expiry use `components/WheelPicker.tsx`; expiry is month/year by default (stored as the month's last day).
+  Keyboard fix in `Screen` (KeyboardAvoidingView). 34 pytest, 4 agent-device flows (04 is read-only).
+- 3 Dec 2026 (latest): floating glass tab bar (`components/GlassTabBar.tsx`, expo-blur + gradient sheen; Android blurs the
+  focused screen's `BlurTargetView` registered by `Screen`) with glossy SVG tab icons (`components/TabIcon.tsx`).
+  Settings (`app/settings.tsx`, opened from the Summary avatar): name + avatar colour, appearance (Automatic/Light/Dark
+  via `Appearance.setColorScheme`), dose reminders on/off, snooze length, haptics, server connection check. Stored in
+  AsyncStorage (`lib/settings.tsx`), phone only. Pickers got accent colours, haptic ticks, fades and live previews
+  (time-of-day sky card, expiry status card). liquidGL is a WebGL web library, so it is not used in the native app.
+- Design system "Paper & Glass" (`design/medbuddy-style.md` + `.html`, approved) is applied app-wide: tokens in
+  `lib/theme.ts` (colours, `type`, `space`, `radius`, `elevation`), components in `components/ui.tsx` (`T`, `Icon` =
+  Lucide map, `Badge`, `Chip`, …), 3D tab icons in `TabIcon.tsx`. No blue; red/amber/green/gray = meaning only.
+- Batch alerts: `batch_alert` table (migration `0004`), `app/batches.py` (exact brand + batch match; ALERT_FOUND /
+  NO_ALERT_FOUND_IN_CHECKED_SOURCES / NOT_CHECKED, never "safe"), CSV importer for CDSCO NSQ/spurious lists. Seeded
+  alerts are SYNTHETIC (MEDBUDDY_SEED dev-batch-1). Shown on add (live), result, medicine detail, list, Summary.
+- Summary: tap a schedule time to move that dose (reminders re-sync). Reminder sync now fetches before clearing
+  (a failed fetch used to wipe every alarm).
 - Not done: ~200 ingredients / 20–30 formulations (needs NLEM / AFI source entry), reviewer UI for the review queue
-  (API only), auth/multi-user, iOS run (needs a Mac), dark-mode check on device.
+  (API only), auth/multi-user, iOS run (needs a Mac), mapping catalogue compositions to ingredients (review step).

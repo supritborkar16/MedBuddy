@@ -1,12 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Card, GroupLabel, IconBubble, Notice, Pill, Row, Screen } from '@/components/ui';
+import { Badge, Card, GroupLabel, Icon, Notice, Pill, Row, Screen } from '@/components/ui';
 import { ProductMatch, api } from '@/lib/api';
 import { setFlow } from '@/lib/store';
-import { amount, useColors } from '@/lib/theme';
+import { amount, elevation, radius, type, useColors } from '@/lib/theme';
 
 export default function AddSearch() {
   const c = useColors();
@@ -39,42 +38,43 @@ export default function AddSearch() {
   }
 
   return (
-    <Screen testID="add-screen">
-      <Text style={{ color: c.fg2, fontSize: 15, lineHeight: 21 }}>
-        Pick the exact product printed on your strip. Names that look alike can contain different ingredients.
-      </Text>
-      <View style={[s.search, { backgroundColor: c.fill }]}>
-        <Ionicons name="search" size={18} color={c.fg2} />
+    <Screen testID="add-screen" back="Medicines" title="Add Medicine">
+      <View style={[s.search, { backgroundColor: c.card }, elevation(c)]}>
+        <Icon name="search" size={18} color={c.fg2} />
         <TextInput testID="search-input" accessibilityLabel="Search medicines" autoFocus autoCorrect={false}
           placeholder="Brand or ingredient, e.g. Dolo 650" placeholderTextColor={c.fg3} value={q} onChangeText={setQ}
-          style={[s.input, { color: c.fg }]} maxLength={100} returnKeyType="search" />
-        {busy ? <ActivityIndicator /> : null}
+          style={[s.input, type.body, { color: c.fg }]} maxLength={100} returnKeyType="search" />
+        {busy ? <ActivityIndicator color={c.fg2} /> : null}
       </View>
+      <Text style={[s.hint, { color: c.fg2 }]}>
+        Pick the exact product printed on your strip. Names that look alike can contain different ingredients.
+      </Text>
       {error ? <Notice tone="error" text={error} /> : null}
 
       {typed && results && (
         <>
           <GroupLabel>{results.length ? 'Matches' : 'No matches'}</GroupLabel>
+          <Card style={{ paddingVertical: 0 }}>
+            {results.length ? results.map((p, i) => (
+              <Row key={p.id} testID={`result-${p.brand_name}`} title={p.brand_name} last={i === results.length - 1}
+                label={`${p.brand_name}, ${p.dosage_form}`}
+                sub={`${p.ingredients.map((x) => `${x.name} ${amount(x.amount, x.unit)}`.trim()).join(' + ') || p.composition_text || ''}\n${p.dosage_form} · ${p.route}${p.manufacturer ? ` · ${p.manufacturer}` : ''}`}
+                right={p.verification_status === 'UNVERIFIED' ? <Pill text="Unverified" color={c.gray} soft={c.graySoft} />
+                  : p.match_type === 'fuzzy' ? <Pill text="Similar" color={c.orange} soft={c.orangeSoft} /> : null}
+                onPress={() => pick(p)} />
+            )) : <Row title="No matching product" sub="Check the spelling, or use Not listed below" last />}
+          </Card>
           {results.length > 0 && (
-            <Card style={{ paddingVertical: 0 }}>
-              {results.map((p, i) => (
-                <Row key={p.id} testID={`result-${p.brand_name}`} title={p.brand_name} last={i === results.length - 1}
-                  label={`${p.brand_name}, ${p.dosage_form}`}
-                  sub={`${p.ingredients.map((x) => `${x.name} ${amount(x.amount, x.unit)}`.trim()).join(' + ')}\n${p.dosage_form} · ${p.route}${p.manufacturer ? ` · ${p.manufacturer}` : ''}`}
-                  right={p.match_type === 'fuzzy' ? <Pill text="Similar" color={c.orange} soft={c.orangeSoft} /> : null}
-                  onPress={() => pick(p)} />
-              ))}
-            </Card>
-          )}
-          {results.some((r) => r.match_type === 'fuzzy') && (
-            <Text style={{ color: c.fg2, fontSize: 13 }}>“Similar” results are suggestions. Check the name and strength on your pack.</Text>
+            <Text style={[s.hint, { color: c.fg2 }]}>
+              Results are suggestions. Check the name and strength on your pack. “Unverified” compositions come from an online catalogue and may be incomplete.
+            </Text>
           )}
         </>
       )}
 
       <Card style={{ paddingVertical: 0, marginTop: 8 }}>
-        <Row testID="not-listed" title="Not listed" sub="Type the composition from the pack" last
-          left={<IconBubble icon="create" color={c.gray} soft={c.graySoft} />}
+        <Row testID="not-listed" title="Not listed" sub="Type the composition from the pack" last label="Not listed"
+          left={<Badge icon="pen" color={c.gray} />}
           onPress={() => router.push({ pathname: '/add/unlisted', params: { name: q } })} />
       </Card>
     </Screen>
@@ -82,6 +82,7 @@ export default function AddSearch() {
 }
 
 const s = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, paddingHorizontal: 12, minHeight: 44 },
-  input: { flex: 1, fontSize: 17, paddingVertical: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.md, paddingHorizontal: 12, minHeight: 48 },
+  input: { flex: 1, paddingVertical: 10 },
+  hint: { ...type.footnote, marginHorizontal: 4 },
 });

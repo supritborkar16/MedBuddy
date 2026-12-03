@@ -4,7 +4,7 @@ Results are suggestions only. The user picks the exact product and confirms its 
 """
 import re
 
-from sqlalchemy import func, literal, or_, select
+from sqlalchemy import case, func, literal, or_, select, text
 from sqlalchemy.orm import Session
 
 from .models import Ingredient, IngredientAlias, Product, ProductIngredient
@@ -61,10 +61,15 @@ def search(db: Session, query: str, limit: int = 5) -> list[dict]:
     if not exact:
         # 3. Fuzzy: brand trigram/prefix similarity, plus products containing fuzzily-matched ingredients.
         match_type = "fuzzy"
-        score = func.greatest(func.similarity(Product.search_name, n), func.word_similarity(n, Product.search_name))
-        scores = {pid: float(s) + (0.3 if name.startswith(n) else 0)
-                  for pid, name, s in db.execute(select(Product.id, Product.search_name, score)
-                                                 .where(or_(score > 0.3, Product.search_name.startswith(n))))}
+        # Index-friendly form of "similarity or word_similarity > 0.3, or prefix" (GIN trigram index on search_name).
+        db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.3"))
+        prefix = Product.search_name.startswith(n, autoescape=True)
+        score = (func.greatest(func.similarity(Product.search_name, n), func.word_similarity(n, Product.search_name))
+                 + case((prefix, 0.3), else_=0)).label("s")
+        scores = {pid: float(s) for pid, s in db.execute(
+            select(Product.id, score)
+            .where(or_(Product.search_name.op("%")(n), Product.search_name.op("%>")(n), prefix))
+            .order_by(score.desc(), Product.id).limit(limit * 4))}  # ties: seed rows first (lowest ids)
         for pid, s in _products_with(db, _ingredient_ids(db, n, fuzzy=True)).items():
             scores[pid] = max(scores.get(pid, 0), s * 0.9)
     ranked = sorted(scores.items(), key=lambda kv: -kv[1])[:limit]
@@ -76,7 +81,7 @@ def product_out(p: Product) -> dict:
     return {
         "id": p.id, "brand_name": p.brand_name, "strength_text": p.strength_text, "dosage_form": p.dosage_form,
         "route": p.route, "manufacturer": p.manufacturer, "verification_status": p.verification_status,
-        "composition_text": p.composition_text,
+        "composition_text": p.composition_text, "source": p.source,
         "ingredients": [{"ingredient_id": pi.ingredient_id, "name": pi.ingredient.canonical_name,
                          "system": pi.ingredient.system,
                          "amount": float(pi.amount) if pi.amount is not None else None,

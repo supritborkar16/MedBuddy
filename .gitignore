@@ -9,3 +9,9 @@ data/raw/**
 !data/raw/**/
 !data/raw/**/.gitkeep
 .pytest_cache/
+
+# local-only: Claude Code worktrees/settings, agent-device run artifacts, Expo cache
+.claude/worktrees/
+.claude/settings.local.json
+mobile/.agent-device/
+mobile/.expo/

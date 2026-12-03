@@ -1,8 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { Text } from 'react-native';
-
-import { Button, Card, GroupLabel, IconBubble, Notice, Pill, Row, Screen, useLoad } from '@/components/ui';
+import { Button, Card, GroupLabel, IconBubble, LoadState, Pill, Row, Screen, T, useLoad } from '@/components/ui';
 import { Medication, api } from '@/lib/api';
 import { amount, fmtDate, useColors } from '@/lib/theme';
 
@@ -18,24 +16,25 @@ export default function MedicinesScreen() {
   const past = data?.filter((m) => m.status === 'stopped') ?? [];
 
   const badge = (m: Medication) =>
-    m.product.verification_status === 'UNVERIFIED' ? <Pill text="Unverified" color={c.gray} soft={c.graySoft} />
+    m.batch_check.status === 'ALERT_FOUND' ? <Pill text="Batch alert" color={c.red} soft={c.redSoft} />
+      : m.product.verification_status === 'UNVERIFIED' ? <Pill text="Unverified" color={c.gray} soft={c.graySoft} />
       : m.expiry.status === 'expired' ? <Pill text="Expired" color={c.red} soft={c.redSoft} />
       : m.expiry.status === 'expires_soon' ? <Pill text={`${m.expiry.days_left}d left`} color={c.orange} soft={c.orangeSoft} />
       : null;
 
   return (
     <Screen title="Medicines" loading={loading} onRefresh={reload} testID="medicines-screen">
-      <Button title="Add Medicine" testID="add-medicine" onPress={() => router.push('/add')} />
-      {error ? <Notice tone="error" text={error} /> : null}
-      <GroupLabel>Current</GroupLabel>
-      <Card style={{ paddingVertical: 0 }}>
-        {current.length === 0 ? <Text style={{ color: c.fg2, paddingVertical: 14 }}>No current medicines.</Text> : current.map((m, i) => (
+      <Button title="Add Medicine" icon="add" testID="add-medicine" onPress={() => router.push('/add')} />
+      <LoadState loading={loading} error={error} hasData={!!data} onRetry={reload} />
+      {data && <GroupLabel>Current</GroupLabel>}
+      {data && <Card style={{ paddingVertical: 0 }}>
+        {current.length === 0 ? <T v="callout" color={c.fg2} style={{ paddingVertical: 14 }}>No current medicines.</T> : current.map((m, i) => (
           <Row key={m.id} testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1}
             sub={[ingredientsLine(m), m.times.length ? m.times.join(', ') : 'No reminder times'].filter(Boolean).join('\n')}
-            left={<IconBubble icon="medical" color={c.med} soft={c.medSoft} />} right={badge(m)}
+            left={<IconBubble icon="pill" color={c.capsule} />} right={badge(m)}
             onPress={() => router.push(`/medication/${m.id}`)} />
         ))}
-      </Card>
+      </Card>}
       {past.length > 0 && <GroupLabel>Past</GroupLabel>}
       {past.length > 0 && (
         <Card style={{ paddingVertical: 0 }}>

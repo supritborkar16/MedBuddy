@@ -32,7 +32,7 @@ def database():
 def clean():
     yield
     with engine.begin() as c:
-        c.execute(text("TRUNCATE dose_log, medication RESTART IDENTITY CASCADE"))
+        c.execute(text("TRUNCATE dose_log, medication, journal_event RESTART IDENTITY CASCADE"))
         c.execute(text("DELETE FROM product WHERE verification_status = 'UNVERIFIED'"))
 
 

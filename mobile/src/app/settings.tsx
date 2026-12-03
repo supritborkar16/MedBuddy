@@ -1,0 +1,164 @@
+import Constants from 'expo-constants';
+import * as Haptics from 'expo-haptics';
+import { ReactNode, useState } from 'react';
+import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+
+import { Avatar, Badge, Chip, Disclaimer, GroupLabel, Icon, IconName, Screen, T } from '@/components/ui';
+import { API_URL, api } from '@/lib/api';
+import { syncReminders } from '@/lib/reminders';
+import { Settings, useSettings } from '@/lib/settings';
+import { elevation, radius, type, useColors } from '@/lib/theme';
+
+const AVATAR_COLORS = ['#FF6B5E', '#FF9F0A', '#30C46B', '#2FA8C4', '#0A84FF', '#AF52DE', '#FF4F9A', '#8E8E93'];
+const APPEARANCE: [Settings['appearance'], string, IconName][] = [
+  ['system', 'Automatic', 'phone-portrait'], ['light', 'Light', 'sunny'], ['dark', 'Dark', 'moon'],
+];
+const SNOOZE = [5, 10, 15, 30];
+
+export default function SettingsScreen() {
+  const c = useColors();
+  const { settings, update } = useSettings();
+  const [conn, setConn] = useState<{ ok: boolean; text: string } | null>(null);
+  const tick = () => { if (settings.haptics) Haptics.selectionAsync().catch(() => {}); };
+
+  async function setReminders(on: boolean) {
+    tick();
+    await update({ reminders: on });
+    syncReminders(); // re-reads the stored setting: schedules or clears every reminder
+  }
+
+  async function checkConnection() {
+    setConn({ ok: true, text: 'Checking…' });
+    const t0 = Date.now();
+    try {
+      await api.health();
+      setConn({ ok: true, text: `Connected · ${Date.now() - t0} ms` });
+    } catch {
+      setConn({ ok: false, text: 'Not reachable' });
+    }
+  }
+
+  return (
+    <Screen testID="settings-screen" back="Summary" title="Settings">
+      {/* Profile */}
+      <View style={[st.card, st.profile, { backgroundColor: c.card }, elevation(c)]}>
+        <Avatar size={76} />
+        <TextInput testID="settings-name" value={settings.name} onChangeText={(name) => update({ name })}
+          placeholder="Your name" placeholderTextColor={c.fg3} accessibilityLabel="Your name" maxLength={40}
+          style={[st.name, type.title2, { color: c.fg }]} textAlign="center" autoCapitalize="words" />
+        <T v="footnote" color={c.fg2}>Stored on this phone only</T>
+        <View style={st.swatches} accessibilityRole="radiogroup" accessibilityLabel="Avatar colour">
+          {AVATAR_COLORS.map((col) => {
+            const on = settings.avatarColor === col;
+            return (
+              <Pressable key={col} testID={`avatar-color-${col.slice(1)}`} accessibilityRole="radio"
+                accessibilityState={{ checked: on }} accessibilityLabel={`Colour ${col}`} hitSlop={4}
+                onPress={() => { tick(); update({ avatarColor: col }); }}
+                style={[st.swatch, { backgroundColor: col, borderColor: on ? c.fg : 'transparent' }]}>
+                {on ? <Icon name="checkmark" size={16} color="#FFFFFF" strokeWidth={3} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <GroupLabel>Appearance</GroupLabel>
+      <View style={[st.card, st.appearance, { backgroundColor: c.card }, elevation(c)]} accessibilityRole="radiogroup">
+        {APPEARANCE.map(([mode, label, icon]) => {
+          const on = settings.appearance === mode;
+          return (
+            <Pressable key={mode} testID={`appearance-${mode}`} accessibilityRole="radio" accessibilityState={{ checked: on }}
+              accessibilityLabel={label} onPress={() => { tick(); update({ appearance: mode }); }}
+              style={[st.mode, { backgroundColor: on ? c.accent : c.fill }]}>
+              <Icon name={icon} size={24} color={on ? c.onAccent : c.fg2} />
+              <T v="footnote" color={on ? c.onAccent : c.fg} style={{ fontWeight: on ? '600' : '400' }}>{label}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <GroupLabel>Reminders</GroupLabel>
+      <View style={[st.card, { backgroundColor: c.card }]}>
+        <SettingRow icon="notifications" color={c.indigo} title="Dose reminders" sub="A notification at each scheduled time"
+          right={<Switch testID="setting-reminders" accessibilityLabel="Dose reminders" value={settings.reminders}
+            onValueChange={setReminders} trackColor={{ true: c.green }} thumbColor="#fff" />} />
+        <SettingRow icon="alarm" color={c.taupe} title="Snooze for" sub="Used by Snooze on the Summary screen" last={false}>
+          <View style={st.segs} accessibilityRole="radiogroup">
+            {SNOOZE.map((n) => {
+              const on = settings.snoozeMinutes === n;
+              return (
+                <View key={n} style={{ flex: 1 }}>
+                  <Chip testID={`snooze-${n}`} small text={`${n} min`} label={`${n} minutes`} on={on}
+                    onPress={() => { tick(); update({ snoozeMinutes: n }); }} />
+                </View>
+              );
+            })}
+          </View>
+        </SettingRow>
+        <SettingRow icon="hand-left" color={c.plum} title="Haptics" sub="Gentle taps on wheels, tabs and check-offs" last
+          right={<Switch testID="setting-haptics" accessibilityLabel="Haptics" value={settings.haptics}
+            onValueChange={(haptics) => update({ haptics })} trackColor={{ true: c.green }} thumbColor="#fff" />} />
+      </View>
+
+      <GroupLabel>Safety checks</GroupLabel>
+      <View style={[st.card, { backgroundColor: c.card }]}>
+        <SettingRow icon="shield-checkmark" color={c.green} title="Three outcomes, never “safe”"
+          sub="Interaction found · No interaction found in checked sources · Unable to assess" />
+        <SettingRow icon="library" color={c.indigo} title="Sources"
+          sub="MedBuddy starter rules (not yet clinically reviewed). Indian brand list: unverified online dataset. DDInter: not imported yet." />
+        <SettingRow icon="help-buoy" color={c.gray} title="Unverified medicines" last
+          sub="Medicines whose ingredients are not confirmed are reported as “Unable to assess” until reviewed." />
+      </View>
+
+      <GroupLabel>Connection</GroupLabel>
+      <View style={[st.card, { backgroundColor: c.card }]}>
+        <SettingRow icon="server" color={c.taupe} title="MedBuddy server" sub={API_URL}
+          right={conn ? <T v="footnote" testID="connection-status" color={conn.ok ? c.green : c.red} style={{ fontWeight: '600' }}>{conn.text}</T> : null} />
+        <Pressable testID="check-connection" accessibilityRole="button" onPress={checkConnection}
+          style={({ pressed }) => [st.action, pressed && { opacity: 0.6 }]}>
+          <T v="headline">Check connection</T>
+        </Pressable>
+      </View>
+
+      <GroupLabel>About</GroupLabel>
+      <View style={[st.card, { backgroundColor: c.card }]}>
+        <SettingRow icon="heart" color={c.heart} title="MedBuddy" sub={`Version ${Constants.expoConfig?.version ?? '—'} · prototype, synthetic data only`} last />
+      </View>
+      <Disclaimer />
+    </Screen>
+  );
+}
+
+/** Settings row: glossy badge, title and note (design system badges). */
+function SettingRow({ icon, color, title, sub, right, last, children }: {
+  icon: IconName; color: string; title: string; sub?: string; right?: ReactNode; last?: boolean; children?: ReactNode;
+}) {
+  const c = useColors();
+  return (
+    <View style={[st.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.sep }]}>
+      <View style={st.rowTop}>
+        <Badge icon={icon} color={color} size={32} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T>{title}</T>
+          {sub ? <T v="footnote" color={c.fg2}>{sub}</T> : null}
+        </View>
+        {right}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  card: { borderRadius: radius.lg, overflow: 'hidden' },
+  profile: { alignItems: 'center', gap: 6, paddingVertical: 22, paddingHorizontal: 16 },
+  name: { minWidth: 200, paddingVertical: 4 },
+  swatches: { flexDirection: 'row', gap: 10, marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' },
+  swatch: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  appearance: { flexDirection: 'row', gap: 8, padding: 8 },
+  mode: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg },
+  row: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  segs: { flexDirection: 'row', gap: 8, paddingLeft: 44 },
+  action: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+});
