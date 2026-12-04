@@ -1,0 +1,6 @@
+context platform=android
+# Regression for issue #13: a missed dose must not read as "All doses logged for today". Read-only.
+# Needs one dose today whose time has passed without being logged.
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'id="next-dose"' 30000
+wait 'text="1 dose missed today"' 10000

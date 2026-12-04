@@ -8,7 +8,7 @@ import { useConfirm } from '@/components/Confirm';
 import { useTabInset } from '@/components/GlassTabBar';
 import { Avatar, Big, Button, Card, CardHeader, Icon, LoadState, Pill, Screen, SectionHead, T, useLoad } from '@/components/ui';
 import { PickerSheet, TimePreview, pad2, range } from '@/components/WheelPicker';
-import { Dose, DoseStatus, api } from '@/lib/api';
+import { Dose, DoseStatus, Summary, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
 import { ALERT_LABEL, ColorKey, Colors, OUTCOME_LABEL, fmtExpiry, fmtLongDay, fmtTime, outcomeColor, radius, useColors } from '@/lib/theme';
@@ -28,6 +28,14 @@ function Ring({ value, total, c }: { value: number; total: number; c: Colors }) 
         strokeDasharray={len} strokeDashoffset={total ? len * (1 - value / total) : len} />
     </Svg>
   );
+}
+
+/** Status under the dose ring. A missed dose is never "all logged" (issue #13). */
+function statusLine(d: Summary) {
+  const missed = d.doses.filter((x) => x.status === 'missed').length;
+  const m = missed ? `${missed} dose${missed === 1 ? '' : 's'} missed today` : '';
+  if (d.next_dose) return `Next: ${d.next_dose.brand_name} at ${fmtTime(d.next_dose.time)}${m ? ` · ${m}` : ''}`;
+  return m || (d.total_today ? 'All doses logged for today' : 'No doses scheduled today.');
 }
 
 export default function SummaryScreen() {
@@ -87,8 +95,7 @@ export default function SummaryScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Big value={data.taken_today} unit={`of ${data.total_today} taken`} />
                 <T v="footnote" color={c.fg2} testID="next-dose">
-                  {data.next_dose ? `Next: ${data.next_dose.brand_name} at ${fmtTime(data.next_dose.time)}`
-                    : data.total_today ? 'All doses logged for today' : 'No doses scheduled today.'}
+                  {statusLine(data)}
                 </T>
               </View>
             </View>
@@ -155,7 +162,7 @@ export default function SummaryScreen() {
             <CardHeader icon="shield-checkmark" color={safetyCol} title="Safety Check" right="Today" chevron />
             {data.medication_count === 0 ? <T v="footnote" color={c.fg2}>Add your medicines to check them together.</T> : (
               <>
-                {data.safety.interactions > 0 ? <Big value={data.safety.interactions} color={c.red} unit={`interaction${data.safety.interactions > 1 ? 's' : ''} found`} />
+                {data.safety.interactions > 0 ? <Big value={data.safety.pairs} color={c.red} unit={`medicine pair${data.safety.pairs > 1 ? 's' : ''} flagged`} />
                   : <T v="title2" color={safetyCol}>{OUTCOME_LABEL[data.safety.outcome]}</T>}
                 <T v="footnote" color={c.fg2}>
                   {data.safety.headline ? `${data.safety.headline.a.brand_name} with ${data.safety.headline.b.brand_name}. Talk to your doctor or pharmacist.`
