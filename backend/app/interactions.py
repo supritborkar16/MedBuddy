@@ -78,6 +78,7 @@ def check_interactions(db: Session, products: list[Product], new: Product | None
                 continue
             seen.add(k)
             interactions.append({
+                "rule_id": r.id,
                 "a": {"product_id": p.id, "brand_name": p.brand_name, "route": p.route,
                       "ingredient": base_ings[x].canonical_name},
                 "b": {"product_id": q.id, "brand_name": q.brand_name, "route": q.route,
@@ -87,7 +88,10 @@ def check_interactions(db: Session, products: list[Product], new: Product | None
                 "severity": r.severity, "evidence_level": r.evidence_level,
                 "clinical_relevance": r.clinical_relevance, "mechanism": r.mechanism, "management": r.management,
                 "source": {"source": r.source, "source_record_id": r.source_record_id,
-                           "dataset_version": r.dataset_version.version, "review_status": r.review_status},
+                           "dataset_version": r.dataset_version.version, "review_status": r.review_status,
+                           "citation_text": r.citation_text, "citation_url": r.citation_url, "pmid": r.pmid,
+                           "licence": r.licence, "reviewed_by": r.reviewed_by,
+                           "reviewed_on": r.reviewed_on.isoformat() if r.reviewed_on else None},
             })
     interactions.sort(key=lambda f: (_SEVERITY_ORDER.get(f["severity"], 9), f["a"]["brand_name"]))
 

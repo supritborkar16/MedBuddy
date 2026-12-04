@@ -14,7 +14,7 @@ export default function SafetyScreen() {
           <Notice text="Add your medicines and MedBuddy checks them against each other for interactions and duplicate ingredients." />
           <Button title="Add Medicine" onPress={() => router.push('/add')} />
         </>
-      ) : data ? <SafetyReport r={data} context="All current medicines" /> : null}
+      ) : data ? <SafetyReport r={data} context="All current medicines" onChange={reload} /> : null}
     </Screen>
   );
 }

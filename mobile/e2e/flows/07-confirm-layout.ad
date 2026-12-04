@@ -1,0 +1,21 @@
+context platform=android
+# Regression walk for issues #5, #7 and #8 (docs/bug-reports/2026-12-03-*): the confirm screen for a long kit reaches the
+# Add button, back is reachable again after scrolling, and the title is back on top. Read-only: nothing is saved.
+# Layout itself (clipping under the status bar, one-line label, spacing) is checked by the before/after screenshots.
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'label="Medicines"' 30000
+press 'label="Medicines"'
+wait 'id="add-medicine"' 10000
+press 'id="add-medicine"'
+wait 'id="search-input"' 10000
+fill 'id="search-input"' "AKT-4"
+wait 'label="AKT-4 Kit, kit"' 10000
+press 'label="AKT-4 Kit, kit"'
+wait 'id="confirm-ingredients"' 10000
+press 'id="confirm-ingredients"'
+scroll down --until 'id="add-and-check"'
+wait 'id="add-and-check"' 5000
+scroll top
+wait 'id="nav-back"' 5000
+wait 'text="AKT-4 Kit"' 5000
+close

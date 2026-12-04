@@ -63,6 +63,17 @@ export const api = {
   doses: (day: string) => call<Dose[]>(`/doses?day=${day}`),
   addJournal: (body: JournalInput) => call<JournalInput & { id: number }>('/journal', { method: 'POST', body }),
   deleteJournal: (id: number) => call<null>(`/journal/${id}`, { method: 'DELETE' }),
+  addReview: (body: ReviewInput) => call<{ id: number }>('/interaction-reviews', { method: 'POST', body }),
+  deleteReview: (id: number) => call<null>(`/interaction-reviews/${id}`, { method: 'DELETE' }),
+};
+
+export type ReviewInput = {
+  rule_id: number; medication_a_id: number; medication_b_id: number; reviewer_name: string;
+  reviewer_role: 'doctor' | 'pharmacist'; reviewed_on: string; plan_text: string;
+};
+/** The user's own note. `current` false = something changed since, so the finding shows as a normal warning. */
+export type InteractionReview = Omit<ReviewInput, 'rule_id' | 'medication_a_id' | 'medication_b_id'> & {
+  id: number; current: boolean; stale_reason: string | null;
 };
 
 export type Outcome = 'INTERACTION_FOUND' | 'NO_INTERACTION_FOUND_IN_CHECKED_SOURCES' | 'UNABLE_TO_ASSESS';
@@ -96,12 +107,17 @@ export type MedicationInput = {
   product_id: number; dose_text?: string | null; times?: string[]; batch_no?: string | null; expiry_date?: string | null;
 };
 
-type Side = { product_id: number; brand_name: string; route: string; ingredient: string };
+type Side = { product_id: number; brand_name: string; route: string; ingredient: string; medication_id?: number | null };
 export type Interaction = {
+  rule_id: number; review?: InteractionReview | null;
   a: Side; b: Side; matched_on: { type: string; name: string }[];
   severity: string; evidence_level: string | null; clinical_relevance: string | null;
   mechanism: string | null; management: string | null;
-  source: { source: string; source_record_id: string; dataset_version: string; review_status: string };
+  source: {
+    source: string; source_record_id: string; dataset_version: string; review_status: string;
+    citation_text: string | null; citation_url: string | null; pmid: string | null; licence: string | null;
+    reviewed_by: string | null; reviewed_on: string | null;
+  };
 };
 export type Duplicate = {
   ingredient_id: number; ingredient: string;

@@ -1,11 +1,13 @@
 """DDInter importer.
 
-shortcut: the header below is DDInter's published download layout as remembered, not yet checked against
-real files. The importer refuses any file whose header differs, so re-inspect when the CSVs arrive.
+Header checked against the real downloads (DDInter 1.0, last update 2020-09-04; 8 files, one per ATC group A B D
+H L P R V; levels Major/Moderate/Minor/Unknown). The importer still refuses any file whose header differs.
+Licence: CC BY-NC-SA 4.0 (https://ddinter.scbdd.com/terms/). Non-commercial use with credit; any shared copy of
+the data keeps the same licence. Every imported rule carries the licence and source line.
 
   python -m app.ddinter suggest  ../data/raw/ddinter            -> writes data/ddinter_mapping.csv
   (hand-check the file; set verified=yes on rows that are the same molecule)
-  python -m app.ddinter import   ../data/raw/ddinter --version 2023
+  python -m app.ddinter import   ../data/raw/ddinter --version 1.0-2020-09-04
 
 Only drugs mapped in ddinter_mapping.csv with verified=yes are linked, and only rules where both drugs are
 linked are imported. Unlinked pairs are counted, never guessed.
@@ -21,7 +23,11 @@ from .db import SessionLocal
 from .models import DatasetVersion, ExternalId, Ingredient, IngredientAlias, InteractionRule
 
 HEADER = ["DDInterID_A", "Drug_A", "DDInterID_B", "Drug_B", "Level"]
-LEVELS = {"major", "moderate", "minor", "unknown"}
+LEVELS = {"major": 0, "moderate": 1, "minor": 2, "unknown": 3}  # lower = more severe
+LICENCE = "CC BY-NC-SA 4.0"
+CITATION = "DDInter 1.0 (last update 2020-09-04), ddinter.scbdd.com"
+URL = "https://ddinter.scbdd.com/"
+MANAGEMENT = "DDInter lists this pair without a description. Consult your doctor or pharmacist."
 MAPPING = Path(__file__).resolve().parents[1] / "data" / "ddinter_mapping.csv"
 SOURCE = "DDINTER"
 
@@ -78,10 +84,13 @@ def import_rules(db: Session, folder: Path, version: str, mapping: Path = MAPPIN
     dv = db.scalars(select(DatasetVersion).filter_by(source=SOURCE, version=version)).first()
     if not dv:
         dv = DatasetVersion(source=SOURCE, version=version, licence_note=(
-            "DDInter (https://ddinter.scbdd.com/). Licence not yet verified: check terms before shipping."))
+            f"{CITATION}. Licence {LICENCE} (https://ddinter.scbdd.com/terms/): non-commercial, credit DDInter, "
+            "share copies under the same licence."))
         db.add(dv)
         db.flush()
-    stats = {"imported": 0, "skipped_unlinked": 0, "skipped_existing": 0, "skipped_self": 0}
+    stats = {"imported": 0, "skipped_unlinked": 0, "skipped_existing": 0, "skipped_self": 0, "conflicting_levels": 0}
+    # The same pair appears in several ATC files, sometimes with different levels: keep the most severe known one.
+    pairs: dict[tuple, dict] = {}
     for row in read_rows(folder):
         level = row["Level"].lower()
         if level not in LEVELS:
@@ -93,19 +102,29 @@ def import_rules(db: Session, folder: Path, version: str, mapping: Path = MAPPIN
         if a == b:
             stats["skipped_self"] += 1
             continue
-        a, b = sorted((a, b))
+        key = tuple(sorted((a, b)))
+        ids = ":".join(sorted((row["DDInterID_A"], row["DDInterID_B"]), key=lambda x: int(x[7:])))
+        seen = pairs.setdefault(key, {"level": level, "id": ids, "levels": set()})
+        seen["levels"].add(level)
+        if LEVELS[level] < LEVELS[seen["level"]]:
+            seen["level"] = level
+    for (a, b), p in pairs.items():
         exists = db.scalar(select(func.count()).select_from(InteractionRule).filter_by(
             subject_a_type="ingredient", subject_a_id=a, subject_b_type="ingredient", subject_b_id=b, source=SOURCE))
         if exists:
             stats["skipped_existing"] += 1
             continue
+        conflict = len(p["levels"] - {"unknown"}) > 1
+        stats["conflicting_levels"] += conflict
         db.add(InteractionRule(
             subject_a_type="ingredient", subject_a_id=a, subject_b_type="ingredient", subject_b_id=b,
-            severity=level, evidence_level=None, clinical_relevance=None, mechanism=None, management=None,
-            source=SOURCE, source_record_id=f"{row['DDInterID_A']}:{row['DDInterID_B']}",
-            dataset_version_id=dv.id, review_status="UNREVIEWED"))
-        db.flush()
+            severity=p["level"], evidence_level=None, clinical_relevance=None, mechanism=None,
+            management=MANAGEMENT + (" DDInter files list different severities for this pair; the highest is shown."
+                                     if conflict else ""),
+            source=SOURCE, source_record_id=p["id"], dataset_version_id=dv.id, review_status="UNREVIEWED",
+            citation_text=CITATION, citation_url=URL, licence=LICENCE))
         stats["imported"] += 1
+    db.flush()
     db.commit()
     return stats
 

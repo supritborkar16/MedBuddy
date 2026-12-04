@@ -13,6 +13,7 @@ from datetime import date
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from . import must_alert
 from .db import SessionLocal
 from .matching import normalise
 from .batches import batch_key
@@ -393,6 +394,8 @@ def seed(db: Session) -> None:
                                           "subject_b_id": bk, "source": SEED_SOURCE},
                     severity=sev, evidence_level=ev, clinical_relevance=rel, mechanism=mech, management=mgmt,
                     source_record_id=f"SEED-{n:04d}", dataset_version_id=dv.id, review_status="UNREVIEWED")
+
+    must_alert.load(db)  # after the seed ingredients, so shared drugs (tramadol, rifampicin, ...) are reused
 
     bv = _get_or_add(db, DatasetVersion, {"source": SEED_SOURCE, "version": BATCH_VERSION},
                      licence_note="Synthetic development batch alerts. Not real regulator data.")

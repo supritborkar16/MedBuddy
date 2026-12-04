@@ -72,7 +72,7 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
       <Field label="Batch number (optional)" placeholder="DL2411" value={value.batch_no} testID="field-batch" autoCapitalize="characters"
         onChangeText={(batch_no) => set({ batch_no })} maxLength={50} />
 
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: 6 }}>
         <FieldLabel>Expiry date (optional)</FieldLabel>
         <Pressable testID="field-expiry" accessibilityRole="button"
           accessibilityLabel={`Expiry date, ${value.expiry_date ? fmtExpiry(expiryIso(value.expiry_date)!) : 'not set'}`}

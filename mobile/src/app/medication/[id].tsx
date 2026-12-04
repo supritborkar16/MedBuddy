@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import { BatchCheckCard } from '@/components/BatchCheck';
 import { useConfirm } from '@/components/Confirm';
 import { MedForm, MedFormValue, expiryForForm, toInput, validate } from '@/components/MedForm';
 import { Button, Card, GroupLabel, Notice, Pill, Row, Screen, T, useLoad } from '@/components/ui';
 import { Medication, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
-import { OUTCOME_LABEL, amount, cap, fmtDate, useColors } from '@/lib/theme';
+import { OUTCOME_LABEL, amount, cap, fmtDate, space, useColors } from '@/lib/theme';
 
 export default function MedicationDetail() {
   const c = useColors();
@@ -90,11 +91,16 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
           <GroupLabel>Schedule</GroupLabel>
           <MedForm value={form} onChange={setForm} />
           {msg ? <Notice text={msg} tone={msg === 'Saved.' ? 'info' : 'error'} testID="medication-msg" /> : null}
-          <Button title="Save" testID="medication-save" busy={busy} onPress={save} />
-          <Button title="Mark as finished" kind="plain" testID="medication-stop" onPress={stop} />
+          <View style={{ marginTop: space.lg, gap: space.sm }}>
+            <Button title="Save" testID="medication-save" busy={busy} onPress={save} />
+            <Button title="Mark as finished" kind="plain" testID="medication-stop" onPress={stop} />
+          </View>
         </>
       ) : msg ? <Notice text={msg} tone="error" testID="medication-msg" /> : null}
-      <Button title="Delete medicine" kind="danger" icon="trash" testID="medication-delete" onPress={remove} />
+      {/* Destructive action set apart from the form's actions. */}
+      <View style={{ marginTop: space.xl }}>
+        <Button title="Delete medicine" kind="danger" icon="trash" testID="medication-delete" onPress={remove} />
+      </View>
     </Screen>
   );
 }

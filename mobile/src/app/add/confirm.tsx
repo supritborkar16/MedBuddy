@@ -9,7 +9,7 @@ import { Button, Card, GroupLabel, Icon, Notice, Pill, Screen, T } from '@/compo
 import { BatchCheck, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
 import { flow, setFlow } from '@/lib/store';
-import { amount, cap, useColors } from '@/lib/theme';
+import { amount, cap, space, useColors } from '@/lib/theme';
 
 export default function Confirm() {
   const c = useColors();
@@ -88,7 +88,7 @@ export default function Confirm() {
       {/* Only the result for what is typed now: a stale answer for an earlier batch is never shown. */}
       {batch && batch.for === batchNo ? <BatchCheckCard b={batch.b} /> : null}
       {error ? <Notice tone="error" text={error} testID="confirm-error" /> : null}
-      <View style={{ marginTop: 8 }}>
+      <View style={{ marginTop: space.lg }}>
         <Button title="Add and Check Safety" testID="add-and-check" disabled={!confirmed} busy={busy} onPress={add} />
       </View>
     </Screen>

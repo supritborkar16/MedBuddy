@@ -102,12 +102,15 @@ export function Screen({ title, eyebrow, back, right, children, loading, onRefre
   const bottom = bottomSpace + (glass?.inset ?? 0);
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
-      <BlurTargetView ref={target} style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* paddingTop here, not in the scroll content: content clips below the status bar instead of sliding under it. */}
+      <BlurTargetView ref={target} style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
       <ScrollView
         testID={testID}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: space.lg, paddingTop: top + space.xs, paddingBottom: bottom, gap: space.sm }}
+        contentContainerStyle={{ padding: space.lg, paddingTop: space.xs, paddingBottom: bottom, gap: space.sm }}
         keyboardShouldPersistTaps="handled"
+        // No bounce or glow: content that fits stays put. iOS pull-to-refresh needs the bounce, so keep it there.
+        overScrollMode="never" bounces={!!onRefresh}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!loading} onRefresh={onRefresh} tintColor={c.fg2} colors={[c.fg]} /> : undefined}>
         {(back || right || eyebrow) ? (
           <View style={s.navTop}>
@@ -234,7 +237,9 @@ export function Button({ title, onPress, testID, kind = 'primary', disabled, bus
       {busy ? <ActivityIndicator color={fg} /> : (
         <>
           {icon ? <Icon name={icon} size={18} color={fg} /> : null}
-          <T v="headline" color={fg}>{title}</T>
+          {/* One centred line, never a ragged wrap. Not adjustsFontSizeToFit: on Android with a system font scale > 1 it
+              cut "Add and Check Safety" to "Add and Check". Keep labels short instead. */}
+          <T v="headline" color={fg} numberOfLines={1} style={{ flexShrink: 1, textAlign: 'center' }}>{title}</T>
         </>
       )}
     </Pressable>
@@ -269,9 +274,12 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel>{label}</FieldLabel>
-      {/* Caller style is merged, never replaces ours: replacing it left the text black on a dark screen. */}
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} {...props}
-        style={[s.input, type.body, { backgroundColor: c.card, color: c.fg }, elevation(c), style]} />
+      {/* The box is a View: Android resets a TextInput's padding when its background changes (theme switch).
+          Caller style is merged, never replaces ours: replacing it left the text black on a dark screen. */}
+      <View style={[s.inputBox, { backgroundColor: c.card }, elevation(c)]}>
+        <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} {...props}
+          style={[s.input, type.body, { color: c.fg }, style]} />
+      </View>
     </View>
   );
 }
@@ -324,7 +332,8 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center' },
   chip: { borderRadius: radius.pill, paddingHorizontal: space.lg, minHeight: 40, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   chipSmall: { paddingHorizontal: 14, minHeight: 32 },
-  input: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: space.md },
+  inputBox: { borderRadius: radius.md },
+  input: { paddingHorizontal: 14, paddingVertical: space.md, minHeight: 50 }, // same box as MedForm's select rows
   notice: { borderRadius: radius.lg, padding: 14 },
 });
 

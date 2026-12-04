@@ -208,8 +208,7 @@ Phases 1–5 are built in a first version. Phase 6 (OCR/QR) is not started, as d
 - Seed (`app/seed.py`): 55 allopathic molecules (+ salt forms), 20 Ayurvedic herbs, 60 Indian brands, 9 classical
   formulations, 37 hand-written rules. **All dev-only**: rules are `MEDBUDDY_SEED`/UNREVIEWED and shown in the app as
   "Not yet clinically reviewed"; brand compositions need pharmacist verification.
-- DDInter importer is written and tested against a fixture, but the header it expects is unverified. Real CSVs are
-  still not in `data/raw/ddinter/`. Licence still unchecked.
+- DDInter: see milestone 4 below (real CSVs imported, licence CC BY-NC-SA 4.0 checked).
 - Mobile: all four tabs + add flow + "Not listed" + medicine detail (schedule, batch, expiry, finish) + daily local
   reminders. tsc and expo lint clean. 3 agent-device flows pass on the Android emulator.
 - 3 Dec 2026: India catalogue imported (243,537 unverified products; migration `0002` adds `product.source`;
@@ -238,5 +237,28 @@ Phases 1–5 are built in a first version. Phase 6 (OCR/QR) is not started, as d
   alerts are SYNTHETIC (MEDBUDDY_SEED dev-batch-1). Shown on add (live), result, medicine detail, list, Summary.
 - Summary: tap a schedule time to move that dose (reminders re-sync). Reminder sync now fetches before clearing
   (a failed fetch used to wipe every alarm).
+- Interaction tracker upgrade (branch `feat/interaction-tracker`), milestone 1 (W3): migration `0005` adds nullable
+  `citation_text`, `citation_url`, `pmid`, `licence`, `reviewed_by`, `reviewed_on` to `interaction_rule`; each finding's
+  `source` carries them; SafetyReport shows "View source" (`interaction-N-view-source`) and "Reviewed by"
+  (`interaction-N-reviewer`). Seed rules stay uncited/UNREVIEWED. 44 pytest.
+  Milestone 2 (W5): every interaction finding has Share (RN `Share`: pair, text, severity/evidence, source,
+  disclaimer). "Reviewed with my doctor": `interaction_review` (migration `0006`, cascades with medication),
+  `POST/DELETE /interaction-reviews`, `app/reviews.py` (`review_state`: stale on dose/time change, new medicine, rule
+  severity/dataset change, 12 months). Findings gain `rule_id`, `a/b.medication_id`, `review`. Outcome stays
+  INTERACTION_FOUND; a current note shows a calm "You noted" card (Safety tab only; form `app/review/new.tsx`).
+  Flow `08-review-with-doctor.ad` passes (run against `medbuddy_test` via a second API, not the dev DB). 51 pytest.
+  Milestone 3 (W1): `app/composition.py` parses catalogue composition text (mg/mcg/g/IU/%, per-ml) and suggests
+  ingredients via `matching._ingredient_ids(..., base=False)` (salt forms stay separate), with flags (fuzzy, no match,
+  salt not given, amount missing, kit / more strengths in the name than parts). `GET /review-queue/{id}/suggest` is
+  read-only and returns `proposed_verify`; only `POST /review-queue/{id}/verify` links ingredients. 20 common brands
+  checked: no wrong mapping; 3 ready, the rest flagged (mostly salt not given, or drug missing from the seed:
+  tinidazole, metronidazole, ranitidine, norfloxacin, fluconazole, etofylline, theophylline). No reviewer UI. 57 pytest.
+  Milestone 4 (W2), 4 Dec 2026: real DDInter CSVs downloaded to `data/raw/ddinter/` (8 files; header matched; DDInter
+  1.0, last update 2020-09-04; licence CC BY-NC-SA 4.0 per /terms/). `backend/data/ddinter_mapping.csv`: 141 rows,
+  138 verified (3 herbs left `no` pending expert review). Importer keeps the most severe level when files disagree
+  and sets licence/citation/URL on every rule. 3008 DDInter rules imported into the dev DB, all UNREVIEWED.
+  Must-alert list `app/must_alert.py` (Phansalkar 2012 Table 2, PMID 22539083): 14 pairs (QT pair skipped) expanded
+  to 382 ingredient rules, 84 new ingredients, loaded by `seed()`. Unreviewed rules still give INTERACTION_FOUND
+  (user decided 4 Dec 2026). `MEDBUDDY_TEST_DDINTER=1 pytest` runs the suite with the real DDInter import too.
 - Not done: ~200 ingredients / 20–30 formulations (needs NLEM / AFI source entry), reviewer UI for the review queue
   (API only), auth/multi-user, iOS run (needs a Mac), mapping catalogue compositions to ingredients (review step).

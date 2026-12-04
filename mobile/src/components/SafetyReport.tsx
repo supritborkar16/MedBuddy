@@ -1,17 +1,40 @@
+import { router } from 'expo-router';
 import { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
-import type { CheckResult, Outcome } from '@/lib/api';
-import { Colors, OUTCOME_LABEL, amount, cap, elevation, outcomeColor, radius, severityColor, type, useColors } from '@/lib/theme';
+import { api, type CheckResult, type Interaction, type Outcome } from '@/lib/api';
+import { Colors, OUTCOME_LABEL, amount, cap, elevation, fmtDate, outcomeColor, radius, severityColor, type, useColors } from '@/lib/theme';
 
-import { GroupLabel, Icon, Pill, T } from './ui';
+import { useConfirm } from './Confirm';
+import { GroupLabel, Icon, IconName, Notice, Pill, T } from './ui';
 
 const soft = (c: Colors, o: Outcome) =>
   o === 'INTERACTION_FOUND' ? c.redSoft : o === 'UNABLE_TO_ASSESS' ? c.graySoft : c.greenSoft;
 
-/** Renders a check result. Every finding shows its stored source record. Never says "safe". */
-export function SafetyReport({ r, context }: { r: CheckResult; context?: string }) {
+const side = (s: Interaction['a']) => `${cap(s.ingredient)} in ${s.brand_name}${s.route !== 'oral' ? ` (${s.route})` : ''}`;
+
+function shareFinding(f: Interaction, disclaimer: string) {
+  const src = [f.source.source, f.source.source_record_id, `dataset ${f.source.dataset_version}`, f.source.citation_text,
+    f.source.pmid && `PMID ${f.source.pmid}`, f.source.licence && `licence ${f.source.licence}`, f.source.citation_url];
+  return Share.share({ message: [
+    'MedBuddy interaction warning', '', `${side(f.a)} + ${side(f.b)}`, f.mechanism, f.management, '',
+    `Severity: ${cap(f.severity)} · Evidence: ${cap(f.evidence_level)} · Relevance: ${cap(f.clinical_relevance)}`,
+    `Source: ${src.filter(Boolean).join(' · ')}`,
+    f.source.review_status !== 'REVIEWED' ? 'Not yet clinically reviewed.' : null, '', disclaimer,
+  ].filter((l) => l !== null).join('\n') });
+}
+
+/** Renders a check result. Every finding shows its stored source record. Never says "safe".
+ * `onChange` (Safety tab) turns on "Mark as reviewed with my doctor"; it runs after a note is removed. */
+export function SafetyReport({ r, context, onChange }: { r: CheckResult; context?: string; onChange?: () => void }) {
   const c = useColors();
+  const confirm = useConfirm();
+  async function removeNote(id: number) {
+    if (!await confirm({ title: 'Remove your note?', message: 'This finding will show as a normal warning again.',
+      confirm: 'Remove', destructive: true })) return;
+    await api.deleteReview(id).catch(() => null);
+    onChange?.();
+  }
   const col = outcomeColor(c, r.outcome);
   const others = r.checked_products.length - (r.new_product_id ? 1 : 0);
   return (
@@ -34,22 +57,54 @@ export function SafetyReport({ r, context }: { r: CheckResult; context?: string 
       </View>
 
       {r.interactions.length > 0 && <GroupLabel>{r.interactions.length > 1 ? 'Interactions' : 'Interaction'}</GroupLabel>}
-      {r.interactions.map((f, i) => (
-        <Finding key={`i${i}`} testID={`interaction-${i}`} stripe={severityColor(c, f.severity)}
-          facts={[['Severity', cap(f.severity), severityColor(c, f.severity)], ['Evidence', cap(f.evidence_level)], ['Relevance', cap(f.clinical_relevance)]]}
+      {r.interactions.map((f, i) => {
+        const rv = f.review;
+        const calm = !!rv?.current; // still INTERACTION_FOUND; only shown quieter while nothing has changed
+        return (
+        <Finding key={`i${i}`} testID={`interaction-${i}`} stripe={calm ? c.gray : severityColor(c, f.severity)}
+          facts={[['Severity', cap(f.severity), calm ? c.fg2 : severityColor(c, f.severity)], ['Evidence', cap(f.evidence_level)], ['Relevance', cap(f.clinical_relevance)]]}
+          actions={<>
+            <Action icon="share-outline" text="Share" testID={`interaction-${i}-share`} onPress={() => shareFinding(f, r.disclaimer)} />
+            {calm ? <Action icon="close" text="Remove note" testID={`interaction-${i}-remove-note`} onPress={() => removeNote(rv!.id)} />
+              : onChange && f.a.medication_id && f.b.medication_id ? (
+                <Action icon="medkit" text="Mark as reviewed with my doctor" testID={`interaction-${i}-mark-reviewed`}
+                  onPress={() => router.push({ pathname: '/review/new', params: {
+                    rule: String(f.rule_id), a: String(f.a.medication_id), b: String(f.b.medication_id),
+                    pair: `${cap(f.a.ingredient)} + ${cap(f.b.ingredient)}` } })} />
+              ) : null}
+          </>}
           source={<Text testID={`interaction-${i}-source`} style={[st.sourceText, { color: c.fg2 }]}>
             {f.source.source} · <Text style={st.code}>{f.source.source_record_id}</Text> · dataset {f.source.dataset_version}
             {f.matched_on.some((m) => m.type === 'class') ? ` · rule: ${f.matched_on.map((m) => m.name).join(' + ')}` : ''}
-          </Text>}>
+            {f.source.citation_text ? ` · ${f.source.citation_text}` : ''}
+            {f.source.pmid ? ` · PMID ${f.source.pmid}` : ''}
+            {f.source.licence ? ` · licence ${f.source.licence}` : ''}
+          </Text>}
+          link={f.source.citation_url ? <Text testID={`interaction-${i}-view-source`} accessibilityRole="link"
+            style={[st.link, { color: c.fg }]} onPress={() => Linking.openURL(f.source.citation_url!)}>
+            View source</Text> : null}>
           <Text style={[st.pair, { color: c.fg }]}>
             {cap(f.a.ingredient)} <Text style={{ color: c.fg2, fontWeight: '400' }}>in {f.a.brand_name}{f.a.route !== 'oral' ? ` (${f.a.route})` : ''}</Text>
             {' '}+ {cap(f.b.ingredient)} <Text style={{ color: c.fg2, fontWeight: '400' }}>in {f.b.brand_name}{f.b.route !== 'oral' ? ` (${f.b.route})` : ''}</Text>
           </Text>
-          {f.mechanism ? <Text style={[st.body, { color: c.fg }]}>{f.mechanism}</Text> : null}
-          {f.management ? <Text style={[st.body, { color: c.fg2 }]}>{f.management}</Text> : null}
+          {calm ? (
+            <View testID={`interaction-${i}-noted`} style={{ gap: 2 }}>
+              <T v="footnote" color={c.fg2} style={{ fontWeight: '600' }}>You noted</T>
+              <T v="callout">Reviewed with {rv!.reviewer_name} ({rv!.reviewer_role}) on {fmtDate(rv!.reviewed_on)}: {rv!.plan_text}</T>
+            </View>
+          ) : <>
+            {f.mechanism ? <Text style={[st.body, { color: c.fg }]}>{f.mechanism}</Text> : null}
+            {f.management ? <Text style={[st.body, { color: c.fg2 }]}>{f.management}</Text> : null}
+            {rv ? <Notice testID={`interaction-${i}-note-expired`}
+              text={`Your note from ${fmtDate(rv.reviewed_on)} no longer applies. ${rv.stale_reason}`} /> : null}
+          </>}
+          {f.source.reviewed_by ? <T v="footnote" color={c.fg2} testID={`interaction-${i}-reviewer`}>
+            Reviewed by {f.source.reviewed_by}{f.source.reviewed_on ? ` on ${fmtDate(f.source.reviewed_on)}` : ''}
+          </T> : null}
           {f.source.review_status !== 'REVIEWED' ? <Pill text="Not yet clinically reviewed" color={c.gray} soft={c.graySoft} /> : null}
         </Finding>
-      ))}
+        );
+      })}
 
       {r.duplicates.length > 0 && <GroupLabel>Duplicate ingredient</GroupLabel>}
       {r.duplicates.map((d, i) => (
@@ -92,8 +147,19 @@ export function SafetyReport({ r, context }: { r: CheckResult; context?: string 
 
 type Fact = readonly [label: string, value: string, color?: string, testID?: string];
 
-function Finding({ stripe, facts, source, children, testID }: {
-  stripe: string; facts?: Fact[]; source?: ReactNode; children: ReactNode; testID: string;
+function Action({ icon, text, onPress, testID }: { icon: IconName; text: string; onPress: () => void; testID: string }) {
+  const c = useColors();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={text} onPress={onPress} hitSlop={6}
+      style={({ pressed }) => [st.action, { opacity: pressed ? 0.6 : 1 }]}>
+      <Icon name={icon} size={16} color={c.fg} />
+      <T v="footnote" style={{ fontWeight: '600', flexShrink: 1 }}>{text}</T>
+    </Pressable>
+  );
+}
+
+function Finding({ stripe, facts, source, link, actions, children, testID }: {
+  stripe: string; facts?: Fact[]; source?: ReactNode; link?: ReactNode; actions?: ReactNode; children: ReactNode; testID: string;
 }) {
   const c = useColors();
   return (
@@ -113,8 +179,10 @@ function Finding({ stripe, facts, source, children, testID }: {
         <View style={[st.source, { borderTopColor: c.sep }]}>
           <Icon name="information-circle" size={14} color={c.fg2} />
           <View style={{ flex: 1 }}>{source}</View>
+          {link}
         </View>
       ) : null}
+      {actions ? <View style={[st.actions, { borderTopColor: c.sep }]}>{actions}</View> : null}
     </View>
   );
 }
@@ -144,5 +212,8 @@ const st = StyleSheet.create({
   source: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth },
   sourceText: { ...type.mono },
   code: { ...type.mono },
+  link: { ...type.footnote, fontWeight: '600', textDecorationLine: 'underline', paddingVertical: 4, paddingLeft: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, flexShrink: 1 },
   disclaimer: { flexDirection: 'row', gap: 10, marginTop: 10, marginHorizontal: 4 },
 });

@@ -8,12 +8,16 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, object_session
 
-from . import schedule
+from . import composition, schedule
 from .batches import ALERT_FOUND, check_batch
 from .db import get_db
 from .interactions import check_interactions
+from .reviews import attach_reviews, snapshot
 from .matching import normalise, product_out, search
-from .models import UNVERIFIED, VERIFIED, DoseLog, Ingredient, JournalEvent, Medication, Product, ProductIngredient
+from .models import (
+    UNVERIFIED, VERIFIED, DoseLog, Ingredient, InteractionReview, InteractionRule, JournalEvent, Medication, Product,
+    ProductIngredient,
+)
 
 app = FastAPI(title="MedBuddy")
 # shortcut: open CORS and no auth for a single-user local prototype, lock down before any deployment
@@ -100,6 +104,12 @@ def review_queue(db: DB):
                               or_(Product.source.is_(None), Product.id.in_(used))).order_by(Product.created_at))]
 
 
+@app.get("/review-queue/{pid}/suggest")
+def review_suggest(db: DB, pid: int):
+    """Suggested ingredient mapping for a product's composition text. Read-only: the reviewer confirms via /verify."""
+    return composition.suggest(db, _product(db, pid))
+
+
 class VerifyIngredient(BaseModel):
     ingredient_id: int
     amount: float | None = Field(None, gt=0)
@@ -146,7 +156,47 @@ def check(db: DB, body: CheckBody):
 
 @app.get("/safety")
 def safety(db: DB):
-    return check_interactions(db, [m.product for m in _active(db)])
+    meds = _active(db)
+    return attach_reviews(db, check_interactions(db, [m.product for m in meds]), meds)
+
+
+class ReviewIn(BaseModel):
+    rule_id: int
+    medication_a_id: int
+    medication_b_id: int
+    reviewer_name: Text
+    reviewer_role: Literal["doctor", "pharmacist"]
+    reviewed_on: date
+    plan_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+@app.post("/interaction-reviews", status_code=201)
+def review_add(db: DB, body: ReviewIn):
+    """Note that one finding was gone over with a doctor/pharmacist. The rule and the outcome never change."""
+    if body.medication_a_id == body.medication_b_id:
+        raise HTTPException(422, "Pick two different medicines")
+    if body.reviewed_on > schedule.now().date():
+        raise HTTPException(422, "The review date cannot be in the future")
+    ma, mb = _med(db, body.medication_a_id), _med(db, body.medication_b_id)
+    rule = db.get(InteractionRule, body.rule_id)
+    found = rule and any(f["rule_id"] == rule.id for f in
+                         check_interactions(db, [ma.product, mb.product])["interactions"])
+    if not found:
+        raise HTTPException(422, "That interaction record does not apply to these two medicines")
+    rv = InteractionReview(**body.model_dump(), rule_dataset_version=rule.dataset_version.version,
+                           rule_severity=rule.severity, medication_snapshot=snapshot(ma, mb))
+    db.add(rv)
+    db.commit()
+    return {"id": rv.id}
+
+
+@app.delete("/interaction-reviews/{rid}", status_code=204)
+def review_delete(db: DB, rid: int):
+    rv = db.get(InteractionReview, rid)
+    if rv is None:
+        raise HTTPException(404, "Review not found")
+    db.delete(rv)
+    db.commit()
 
 
 # ---------- medications ----------
@@ -188,7 +238,7 @@ def medication_add(db: DB, body: MedIn):
                    check_outcome=result["outcome"])
     db.add(m)
     db.commit()
-    return {"medication": med_out(m), "check": result}
+    return {"medication": med_out(m), "check": attach_reviews(db, result, current + [m])}
 
 
 @app.patch("/medications/{mid}")

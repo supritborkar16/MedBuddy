@@ -26,6 +26,11 @@ def database():
     command.upgrade(cfg, "head")
     with SessionLocal() as db:
         seed(db)
+        if os.environ.get("MEDBUDDY_TEST_DDINTER"):  # opt-in: also import the real DDInter CSVs (not committed)
+            from pathlib import Path
+
+            from app import ddinter
+            ddinter.import_rules(db, Path(__file__).resolve().parents[2] / "data" / "raw" / "ddinter", "real")
 
 
 @pytest.fixture(autouse=True)

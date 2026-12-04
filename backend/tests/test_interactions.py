@@ -11,7 +11,13 @@ def P(db, brand):
 
 
 def check(db, *brands, new=None):
-    return check_interactions(db, [P(db, b) for b in brands], new=P(db, new) if new else None)
+    """The check as if only the hand-written seed rules existed, so these hard cases hold whether or not the real
+    DDInter / must-alert rules are loaded (MEDBUDDY_TEST_DDINTER=1). Rows are filtered, never changed."""
+    r = check_interactions(db, [P(db, b) for b in brands], new=P(db, new) if new else None)
+    r["interactions"] = [f for f in r["interactions"] if f["source"]["source"] == "MEDBUDDY_SEED"]
+    if r["outcome"] == FOUND and not r["interactions"]:
+        r["outcome"] = UNABLE if r["unable_to_assess"] else NONE_FOUND
+    return r
 
 
 def rule_pairs(r):
@@ -99,6 +105,27 @@ def test_incremental_checks_only_new_pairs(db):
     assert r["interactions"] == []  # Combiflam+Ecosprin is an old pair, not re-reported
 
 
+def test_findings_carry_citation_and_reviewer_fields(db):
+    from datetime import date
+    r = check(db, "Combiflam", "Ecosprin 75")
+    for f in r["interactions"]:  # seed rules are uncited and unreviewed: nothing invented
+        src = f["source"]
+        assert src["review_status"] == "UNREVIEWED"
+        assert all(src[k] is None for k in
+                   ("citation_text", "citation_url", "pmid", "licence", "reviewed_by", "reviewed_on"))
+    rule = db.scalars(select(InteractionRule).filter_by(source_record_id="SEED-0002")).one()
+    try:  # flushed, never committed
+        rule.citation_text, rule.citation_url, rule.pmid = "Test citation", "https://example.org/x", "123"
+        rule.licence, rule.reviewed_by, rule.reviewed_on = "CC BY-NC-SA 4.0", "Test Reviewer", date(2026, 1, 2)
+        [src] = [f["source"] for f in check(db, "Combiflam", "Ecosprin 75")["interactions"]
+                 if f["source"]["source_record_id"] == "SEED-0002"]
+        assert src["citation_url"] == "https://example.org/x" and src["pmid"] == "123"
+        assert src["licence"] == "CC BY-NC-SA 4.0" and src["reviewed_by"] == "Test Reviewer"
+        assert src["reviewed_on"] == "2026-01-02" and src["citation_text"] == "Test citation"
+    finally:
+        db.rollback()
+
+
 def test_pair_order_is_enforced(db):
     r = db.scalars(select(InteractionRule)).first()
     db.add(InteractionRule(subject_a_type=r.subject_b_type, subject_a_id=r.subject_b_id + 1000,
@@ -113,3 +140,34 @@ def test_never_says_safe(db):
     r = check(db, "Telma 40", "Amlong 5")
     assert r["outcome"] == NONE_FOUND and "safe" not in str(r).lower().replace("unsafe", "")
     assert r["checked_sources"] and r["disclaimer"]
+
+
+def test_must_alert_list_is_cited_and_unreviewed(db):
+    from app import must_alert
+    from app.models import Ingredient, ProductIngredient, VERIFIED
+    ids = {n: db.scalars(select(Ingredient.id).filter_by(canonical_name=n)).one() for n in ("tizanidine", "ciprofloxacin")}
+    prods = [Product(brand_name=f"Test {n}", search_name=f"test {n}", dosage_form="tablet", route="oral",
+                     verification_status=VERIFIED, ingredients=[ProductIngredient(ingredient_id=i, amount=1, unit="mg")])
+             for n, i in ids.items()]
+    db.add_all(prods)
+    db.commit()
+    try:
+        [f] = [f for f in check_interactions(db, prods)["interactions"] if f["source"]["source"] == must_alert.SOURCE]
+        assert f["severity"] == "major" and f["source"]["pmid"] == "22539083" and f["source"]["citation_url"]
+        assert f["source"]["review_status"] == "UNREVIEWED" and f["source"]["source_record_id"].startswith("T2-13:")
+        assert must_alert.load(db) == must_alert.load(db)  # idempotent
+    finally:
+        for p in prods:
+            db.delete(p)
+        db.commit()
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("MEDBUDDY_TEST_DDINTER"), reason="needs the real DDInter CSVs")
+def test_real_ddinter_rules_appear_with_licence(db):
+    r = check_interactions(db, [P(db, "Warf 5"), P(db, "Ecosprin 75")])
+    dd = [f for f in r["interactions"] if f["source"]["source"] == "DDINTER"]
+    assert [f["severity"] for f in dd] == ["major"] and all(f["source"]["licence"] == "CC BY-NC-SA 4.0" and f["source"]["review_status"] == "UNREVIEWED"
+                      for f in dd)
+    assert check_interactions(db, [P(db, "Combiflam")])["interactions"] == []  # never checked against itself
+    assert [d["ingredient"] for d in check_interactions(db, [P(db, "Dolo 650"), P(db, "Crocin Advance")])["duplicates"]] \
+        == ["paracetamol"]
