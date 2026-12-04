@@ -1,0 +1,9 @@
+context platform=android
+# Regression for issue #15: one card per medicine pair, its source rules grouped inside. Read-only.
+# Needs at least two current medicines that interact (e.g. Combiflam and Ecosprin 75).
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'label="Safety"' 30000
+press 'label="Safety"'
+wait 'id="safety-report"' 30000
+wait 'id="pair-0"' 10000
+wait 'text="Pairs flagged"' 5000
