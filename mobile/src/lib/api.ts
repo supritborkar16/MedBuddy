@@ -54,6 +54,7 @@ export const api = {
   stopMedication: (id: number) => call<Medication>(`/medications/${id}/stop`, { method: 'POST' }),
   deleteMedication: (id: number) => call<null>(`/medications/${id}`, { method: 'DELETE' }),
   safety: () => call<CheckResult>('/safety'),
+  sources: () => call<{ source: string; version: string; imported_at: string; licence_note: string }[]>('/sources'),
   batchCheck: (productId: number, batchNo: string) =>
     call<BatchCheck>(`/batch-check?product_id=${productId}&batch_no=${encodeURIComponent(batchNo)}`),
   logDose: (body: { medication_id: number; scheduled_for: string; status: 'taken' | 'skipped' | 'snoozed'; snooze_minutes?: number }) =>

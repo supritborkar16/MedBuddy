@@ -15,7 +15,7 @@ from .interactions import check_interactions
 from .reviews import attach_reviews, snapshot
 from .matching import normalise, product_out, search
 from .models import (
-    UNVERIFIED, VERIFIED, DoseLog, Ingredient, InteractionReview, InteractionRule, JournalEvent, Medication, Product,
+    UNVERIFIED, VERIFIED, DatasetVersion, DoseLog, Ingredient, InteractionReview, InteractionRule, JournalEvent, Medication, Product,
     ProductIngredient,
 )
 
@@ -64,6 +64,13 @@ def batch_check(db: DB, product_id: int, batch_no: Annotated[str, Query(max_leng
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/sources")
+def sources(db: DB):
+    """Every imported dataset (rules, catalogue, batch alerts) with its version, for Settings."""
+    return [{"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(),
+             "licence_note": d.licence_note} for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
 
 
 # ---------- catalogue ----------

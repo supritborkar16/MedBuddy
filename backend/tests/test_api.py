@@ -96,3 +96,10 @@ def test_patch_schedule(client, clock):
     m = add(client, "Pan 40")["medication"]
     r = client.patch(f"/medications/{m['id']}", json={"times": ["20:00", "08:00", "08:00"]})
     assert r.json()["times"] == ["08:00", "20:00"]
+
+
+def test_sources_lists_imported_datasets(client):
+    # Settings reads this instead of a hard-coded "DDInter: not imported yet" (issue #14).
+    rows = client.get("/sources").json()
+    assert {"source": "MEDBUDDY_SEED", "version": "dev-seed-1"} in [{k: r[k] for k in ("source", "version")} for r in rows]
+    assert all(r["imported_at"] and "licence_note" in r for r in rows)
