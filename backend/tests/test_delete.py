@@ -6,7 +6,7 @@ from app.db import engine
 
 def _add(client, q, **kw):
     pid = client.get("/products/search", params={"q": q}).json()[0]["id"]
-    return client.post("/medications", json={"product_id": pid, **kw}).json()["medication"]
+    return client.post("/medications", json={"product_id": pid, **kw}).json()
 
 
 def test_delete_current_medicine_removes_it_everywhere(client, clock):

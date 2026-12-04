@@ -1,8 +1,7 @@
-"""Development seed: ingredients, classes, Indian brands, Ayurvedic formulations, interaction rules.
+"""Development seed: ingredients, classes, Indian brands, Ayurvedic formulations, synthetic batch alerts.
 
-shortcut: compositions were entered from public pack labels by hand and rules are a hand-written
-development set (source MEDBUDDY_SEED, review_status UNREVIEWED). Replace the rules with DDInter
-imports and have a pharmacist verify every brand before anything ships.
+shortcut: compositions were entered from public pack labels by hand (source MEDBUDDY_SEED); have a pharmacist
+verify every brand before anything ships. Interaction rules moved to the medbuddy-interactions project.
 
 Run:  python -m app.seed           (idempotent: rows that already exist are left alone)
       python -m app.seed --reset   (also wipes personal data: medications, dose logs, "Not listed" products)
@@ -13,12 +12,11 @@ from datetime import date
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from . import must_alert
 from .db import SessionLocal
 from .matching import normalise
 from .batches import batch_key
 from .models import (
-    VERIFIED, BatchAlert, DatasetVersion, DrugClass, Ingredient, IngredientAlias, InteractionRule, Product,
+    VERIFIED, BatchAlert, DatasetVersion, DrugClass, Ingredient, IngredientAlias, Product,
     ProductIngredient,
 )
 
@@ -293,135 +291,7 @@ FORMULATIONS = [
     ("Brahmi Churna", "churna", [("brahmi", 1, "whole plant")]),
 ]
 
-C, I = "class", "ingredient"
-# (subject_a, subject_b, severity, evidence, relevance, mechanism, management)
-RULES = [
-    ((C, "NSAIDs"), (C, "Anticoagulants"), "major", "established", "high",
-     "NSAIDs irritate the stomach lining and affect platelets, adding to the bleeding risk of anticoagulants.",
-     "Ask your doctor or pharmacist before using a painkiller while on a blood thinner."),
-    ((C, "NSAIDs"), (C, "NSAIDs"), "moderate", "established", "high",
-     "Two NSAIDs together raise the risk of stomach bleeding and kidney harm without adding pain relief.",
-     "Consult your doctor or pharmacist about which painkiller to use."),
-    ((I, "ibuprofen"), (I, "aspirin"), "major", "established", "high",
-     "Ibuprofen may reduce the heart-protective effect of low-dose aspirin and raises the risk of stomach bleeding.",
-     "Consult your doctor or pharmacist, especially if aspirin was prescribed for your heart."),
-    ((C, "NSAIDs"), (C, "SSRIs"), "moderate", "established", "medium",
-     "SSRIs reduce platelet serotonin; with NSAIDs this raises the risk of stomach bleeding.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Anticoagulants"), (C, "SSRIs"), "major", "established", "high",
-     "SSRIs impair platelet function and add to the bleeding risk of anticoagulants.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Anticoagulants"), (C, "Antiplatelets"), "major", "established", "high",
-     "Combining an anticoagulant with an antiplatelet medicine increases bleeding risk.",
-     "This combination is sometimes prescribed deliberately. Confirm with your doctor."),
-    ((C, "Angiotensin receptor blockers"), (C, "NSAIDs"), "moderate", "established", "medium",
-     "NSAIDs can blunt the blood-pressure effect of ARBs and stress the kidneys.",
-     "Consult your doctor or pharmacist."),
-    ((C, "ACE inhibitors"), (C, "NSAIDs"), "moderate", "established", "medium",
-     "NSAIDs can blunt the blood-pressure effect of ACE inhibitors and stress the kidneys.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Angiotensin receptor blockers"), (C, "Potassium-sparing diuretics"), "major", "established", "high",
-     "Both raise blood potassium; together they can cause dangerous hyperkalaemia.",
-     "Your doctor may want to check potassium levels. Consult them."),
-    ((C, "ACE inhibitors"), (C, "Potassium-sparing diuretics"), "major", "established", "high",
-     "Both raise blood potassium; together they can cause dangerous hyperkalaemia.",
-     "Your doctor may want to check potassium levels. Consult them."),
-    ((I, "clopidogrel"), (I, "omeprazole"), "major", "established", "high",
-     "Omeprazole blocks CYP2C19, which clopidogrel needs to become active, weakening its effect.",
-     "Consult your doctor or pharmacist."),
-    ((I, "clopidogrel"), (I, "esomeprazole"), "major", "established", "high",
-     "Esomeprazole blocks CYP2C19, which clopidogrel needs to become active, weakening its effect.",
-     "Consult your doctor or pharmacist."),
-    ((I, "atorvastatin"), (I, "clarithromycin"), "major", "established", "high",
-     "Clarithromycin blocks CYP3A4 and raises atorvastatin levels, increasing the risk of muscle damage.",
-     "Consult your doctor or pharmacist before taking both."),
-    ((I, "warfarin"), (C, "Fluoroquinolones"), "moderate", "established", "high",
-     "Fluoroquinolones can raise warfarin's effect (INR) and bleeding risk.",
-     "Your doctor may want to check your INR. Consult them."),
-    ((I, "warfarin"), (C, "Macrolides"), "moderate", "established", "high",
-     "Macrolide antibiotics can raise warfarin's effect (INR) and bleeding risk.",
-     "Your doctor may want to check your INR. Consult them."),
-    ((I, "paracetamol"), (I, "warfarin"), "moderate", "probable", "medium",
-     "Regular paracetamol use over several days can raise INR in people taking warfarin.",
-     "Consult your doctor or pharmacist about regular use."),
-    ((C, "Benzodiazepines"), (C, "Opioids"), "major", "established", "high",
-     "Both depress breathing and alertness; together they can cause severe sedation or stopped breathing.",
-     "Consult your doctor before taking both."),
-    ((C, "Opioids"), (C, "SSRIs"), "major", "established", "high",
-     "Tramadol with SSRIs can cause serotonin syndrome and lowers the seizure threshold.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Nitrates"), (C, "PDE5 inhibitors"), "major", "established", "high",
-     "Both widen blood vessels; together they can cause a dangerous fall in blood pressure.",
-     "Do not combine without your doctor's advice."),
-    ((C, "NSAIDs"), (I, "methotrexate"), "major", "established", "high",
-     "NSAIDs reduce methotrexate clearance by the kidneys, raising its toxicity.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Macrolides"), (I, "digoxin"), "major", "established", "high",
-     "Some macrolides raise digoxin levels (P-glycoprotein), risking digoxin toxicity.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Loop diuretics"), (I, "digoxin"), "moderate", "established", "medium",
-     "Loop diuretics lower potassium, which makes digoxin toxicity more likely.",
-     "Your doctor may want to check potassium levels."),
-    ((I, "clarithromycin"), (I, "domperidone"), "major", "established", "high",
-     "Clarithromycin raises domperidone levels (CYP3A4) and both prolong the QT interval.",
-     "Consult your doctor or pharmacist."),
-    ((C, "Fluoroquinolones"), (C, "Sulfonylureas"), "moderate", "established", "medium",
-     "Fluoroquinolones can cause low or high blood sugar with sulfonylureas.",
-     "Consult your doctor or pharmacist."),
-    ((I, "allopurinol"), (I, "amoxicillin"), "minor", "probable", "low",
-     "Skin rash is more common when amoxicillin is taken with allopurinol.",
-     "Tell your doctor if you get a rash."),
-    # Herb–drug: lower evidence, needs expert review.
-    ((C, "Antidiabetics"), (I, "guduchi"), "moderate", "limited", "medium",
-     "Guduchi may lower blood sugar and add to the effect of diabetes medicines.",
-     "Tell your doctor you take guduchi; they may want to monitor blood sugar."),
-    ((C, "Antidiabetics"), (I, "karavellaka"), "moderate", "limited", "medium",
-     "Bitter gourd may lower blood sugar and add to the effect of diabetes medicines.",
-     "Tell your doctor you take it; they may want to monitor blood sugar."),
-    ((C, "Antidiabetics"), (I, "methika"), "moderate", "limited", "medium",
-     "Fenugreek may lower blood sugar and add to the effect of diabetes medicines.",
-     "Tell your doctor you take it; they may want to monitor blood sugar."),
-    ((C, "Thyroid hormones"), (I, "ashwagandha"), "moderate", "limited", "medium",
-     "Ashwagandha may raise thyroid hormone levels, adding to levothyroxine.",
-     "Tell your doctor you take ashwagandha."),
-    ((C, "Benzodiazepines"), (I, "ashwagandha"), "moderate", "theoretical", "low",
-     "Ashwagandha has sedative effects that may add to benzodiazepines.",
-     "Tell your doctor you take ashwagandha."),
-    ((C, "Loop diuretics"), (I, "yashtimadhu"), "moderate", "probable", "medium",
-     "Licorice lowers potassium and adds to the potassium loss from loop diuretics.",
-     "Tell your doctor you take licorice."),
-    ((C, "Thiazide diuretics"), (I, "yashtimadhu"), "moderate", "probable", "medium",
-     "Licorice lowers potassium and adds to the potassium loss from thiazide diuretics.",
-     "Tell your doctor you take licorice."),
-    ((C, "Corticosteroids"), (I, "yashtimadhu"), "moderate", "probable", "medium",
-     "Licorice can increase corticosteroid effects and potassium loss.",
-     "Tell your doctor you take licorice."),
-    ((I, "digoxin"), (I, "yashtimadhu"), "moderate", "probable", "medium",
-     "Licorice lowers potassium, which makes digoxin toxicity more likely.",
-     "Tell your doctor you take licorice."),
-    ((C, "Anticoagulants"), (I, "lashuna"), "moderate", "limited", "medium",
-     "Garlic supplements may affect platelets and add to bleeding risk.",
-     "Tell your doctor you take garlic supplements."),
-    ((C, "Anticoagulants"), (I, "haridra"), "moderate", "case_report", "medium",
-     "Turmeric supplements have been reported to raise bleeding risk with anticoagulants.",
-     "Tell your doctor you take turmeric supplements."),
-    ((C, "Anticoagulants"), (I, "methika"), "minor", "case_report", "low",
-     "Fenugreek has been reported to raise INR with warfarin.",
-     "Tell your doctor you take fenugreek."),
-    # New rules go at the end: source_record_id is the position in this list.
-    ((C, "Anticoagulants"), (I, "rifampicin"), "major", "established", "high",
-     "Rifampicin strongly speeds up the breakdown of warfarin, apixaban and rivaroxaban, so they may stop working.",
-     "Consult your doctor before taking these together; the blood thinner or its monitoring may need to change."),
-    # Minerals bind these medicines in the gut (chelation) and cut how much is absorbed.
-    *[((I, m), (I, "levothyroxine"), "moderate", "established", "high",
-       f"{m.capitalize()} binds levothyroxine in the gut and can stop part of the dose being absorbed.",
-       "Ask your doctor or pharmacist how far apart to take them.") for m in ("calcium", "iron")],
-    *[((I, m), (C, "Fluoroquinolones"), "moderate", "established", "high",
-       f"{m.capitalize()} binds fluoroquinolone antibiotics in the gut, so less of the antibiotic is absorbed.",
-       "Ask your doctor or pharmacist how far apart to take them.") for m in ("calcium", "iron", "zinc", "magnesium")],
-]
-
-SEED_SOURCE, SEED_VERSION = "MEDBUDDY_SEED", "dev-seed-1"
+SEED_SOURCE = "MEDBUDDY_SEED"
 BATCH_VERSION = "dev-batch-1"
 # Synthetic batch alerts so the feature can be tried end to end. NOT real regulator alerts: replace with an imported
 # CDSCO NSQ/spurious list (python -m app.batches) before anything ships.
@@ -472,17 +342,6 @@ def seed(db: Session) -> None:
                     "(SELECT search_name FROM product WHERE source IS NULL AND verification_status = 'VERIFIED') "
                     "AND NOT EXISTS (SELECT 1 FROM medication m WHERE m.product_id = p.id)"))
 
-    dv =_get_or_add(db, DatasetVersion, {"source": SEED_SOURCE, "version": SEED_VERSION},
-                     licence_note="Hand-written development rules. Not clinically reviewed.")
-    for n, (a, b, sev, ev, rel, mech, mgmt) in enumerate(RULES, 1):
-        (at, ak), (bt, bk) = sorted([(t, (classes if t == C else ing)[k].id) for t, k in (a, b)])
-        _get_or_add(db, InteractionRule, {"subject_a_type": at, "subject_a_id": ak, "subject_b_type": bt,
-                                          "subject_b_id": bk, "source": SEED_SOURCE},
-                    severity=sev, evidence_level=ev, clinical_relevance=rel, mechanism=mech, management=mgmt,
-                    source_record_id=f"SEED-{n:04d}", dataset_version_id=dv.id, review_status="UNREVIEWED")
-
-    must_alert.load(db)  # after the seed ingredients, so shared drugs (tramadol, rifampicin, ...) are reused
-
     bv = _get_or_add(db, DatasetVersion, {"source": SEED_SOURCE, "version": BATCH_VERSION},
                      licence_note="Synthetic development batch alerts. Not real regulator data.")
     for rid, brand, batch, maker, kind, reason, issued in BATCH_ALERTS:
@@ -501,5 +360,4 @@ if __name__ == "__main__":
             s.execute(text("DELETE FROM product WHERE verification_status = 'UNVERIFIED' AND source IS NULL"))
             s.commit()
         seed(s)
-        print("seeded:", s.query(Product).count(), "products,", s.query(Ingredient).count(), "ingredients,",
-              s.query(InteractionRule).count(), "rules")
+        print("seeded:", s.query(Product).count(), "products,", s.query(Ingredient).count(), "ingredients")

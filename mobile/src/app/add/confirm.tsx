@@ -8,7 +8,7 @@ import { MedForm, MedFormValue, toInput, validate } from '@/components/MedForm';
 import { Button, Card, GroupLabel, Icon, Notice, Pill, Screen, T } from '@/components/ui';
 import { BatchCheck, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
-import { flow, setFlow } from '@/lib/store';
+import { flow } from '@/lib/store';
 import { amount, cap, space, useColors } from '@/lib/theme';
 
 export default function Confirm() {
@@ -36,10 +36,10 @@ export default function Confirm() {
     if (bad) { setError(bad); return; }
     setBusy(true);
     try {
-      const r = await api.addMedication({ product_id: p!.id, ...toInput(form) });
-      setFlow({ result: r.check, addedName: p!.brand_name, batch: r.medication.batch_check });
+      const m = await api.addMedication({ product_id: p!.id, ...toInput(form) });
       syncReminders();
-      router.replace('/add/result');
+      router.dismissTo('/medicines');
+      router.push(`/medication/${m.id}`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -69,8 +69,8 @@ export default function Confirm() {
           ))}
         <T v="footnote" color={c.fg2} style={{ marginTop: 6 }}>Does this match the composition printed on your pack?</T>
       </Card>
-      {fromCatalogue ? <Notice testID="catalogue-notice" text="From a public online catalogue that MedBuddy has not verified. It may be wrong or incomplete (it lists at most two ingredients). Compare it with your pack. Safety checks show “Unable to assess” for this medicine until it is reviewed." />
-        : unverified ? <Notice text="This product is not in the catalogue yet. It will be checked as “Unable to assess” until it is reviewed." /> : null}
+      {fromCatalogue ? <Notice testID="catalogue-notice" text="From a public online catalogue that MedBuddy has not verified. It may be wrong or incomplete (it lists at most two ingredients). Compare it with your pack." />
+        : unverified ? <Notice text="This product is not in the catalogue yet. It is saved as you typed it, unverified until reviewed." /> : null}
 
       <Pressable testID="confirm-ingredients" accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }}
         accessibilityLabel="This matches the composition printed on my pack" onPress={() => setConfirmed(!confirmed)}
@@ -89,7 +89,7 @@ export default function Confirm() {
       {batch && batch.for === batchNo ? <BatchCheckCard b={batch.b} /> : null}
       {error ? <Notice tone="error" text={error} testID="confirm-error" /> : null}
       <View style={{ marginTop: space.lg }}>
-        <Button title="Add and Check Safety" testID="add-and-check" disabled={!confirmed} busy={busy} onPress={add} />
+        <Button title="Add Medicine" testID="add-and-check" disabled={!confirmed} busy={busy} onPress={add} />
       </View>
     </Screen>
   );

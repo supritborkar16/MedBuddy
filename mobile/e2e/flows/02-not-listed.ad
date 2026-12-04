@@ -1,5 +1,5 @@
 context platform=android
-# A product not in the catalogue is saved as typed, never guessed, and is UNABLE_TO_ASSESS until reviewed.
+# A product not in the catalogue is saved as typed, never guessed, and shows as unverified until reviewed.
 open host.exp.exponent ${APP_URL} --relaunch
 wait 'text="Pinned"' 30000
 wait 'label="Medicines"' 10000
@@ -22,8 +22,8 @@ wait 'id="confirm-ingredients"' 10000
 press 'id="confirm-ingredients"'
 wait 'id="add-and-check"' 10000
 press 'id="add-and-check"'
-wait 'text="Unable to assess"' 15000
-wait 'id="result-done-header"' 10000
-press 'id="result-done-header"'
+wait 'id="medication-screen"' 15000
+wait 'text="Unverified · waiting for review"' 10000
+press 'id="nav-back"'
 wait 'text="Unverified"' 10000
 close

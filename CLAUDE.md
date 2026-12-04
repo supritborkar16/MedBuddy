@@ -1,8 +1,8 @@
 # MedBuddy — Project Brief for Claude Code
 
-MedBuddy is a personal medication-management app with medicine-safety checks, built for India.
+MedBuddy is a personal medication tracker built for India: medicines, reminders, a timeline, and batch/expiry tracking.
 It grew out of the **Solvathon 2026** hackathon (IIIT Hyderabad CIE + Apollo Research and Innovations + THIT, 30 Jan – 1 Feb 2026).
-Problem area: medication safety across India's pluralistic healthcare (Allopathy, Ayurveda, Unani). Detect drug–drug and herb–drug interactions.
+Problem area: medication safety across India's pluralistic healthcare (Allopathy, Ayurveda, Unani).
 
 Full planning lives in Notion: "Claude's MedBuddy Output" (https://app.notion.com/p/42adc64f61e88171b4e0d3a2a02c9003),
 plus "MedBuddy — Implementation & Planning" and "Healthcare Technology — Product Ideas & Opportunity Backlog".
@@ -16,31 +16,32 @@ The developer works on **Windows**. Prefer cross-platform commands and scripts (
 - **NO prescription scanner / prescription OCR** in the initial build. Medicines are entered **manually**.
 - **NO caregiver alerts.** Dropped entirely.
 - Scanning (medicine box OCR, QR codes) is a **later** phase only.
+- **NO interaction or duplicate-ingredient checks in the app** (decided 4 Dec 2026): a checker MedBuddy builds itself has
+  no credibility users can trust. It was split out into the standalone project
+  `C:\Users\SUPRIT BORKAR\Downloads\CODING\medbuddy-interactions` (MIT code, DDInter data CC BY-NC-SA, local git, no
+  remote yet). Migration `0007` dropped `interaction_rule`, `interaction_review` and `medication.check_outcome`.
+- **No scraping Tata 1mg** or other pharmacy sites (their terms forbid it). The catalogue is the existing dataset plus
+  "Not listed"; official lists (Jan Aushadhi, NPPA, CDSCO) may be added later.
 
 ## Scope (in order of importance)
 
 1. **Manual medicine entry** — search box with autocomplete → user picks the exact product → confirms ingredients.
-2. **Interaction & safety checks** — drug–drug, herb–drug, duplicate ingredients. Food/alcohol rules later.
-3. **Scheduler & reminders** — schedules, taken/skipped/missed logging, snooze. Deterministic, never AI-driven.
-4. **Expiry & batch tracking** — recall matching later.
-5. **Medication timeline** — current and past medicines, adherence history.
-6. **Later:** box OCR (Google ML Kit, on-device, free) and Schedule H2 QR-code parsing.
+2. **Scheduler & reminders** — schedules, taken/skipped/missed logging, snooze. Deterministic, never AI-driven.
+3. **Medication timeline** — current and past medicines, adherence history, health journal.
+4. **Expiry & batch tracking** — built; where it goes next is still to be discussed with the user.
+5. **Later:** box OCR (Google ML Kit, on-device, free) and Schedule H2 QR-code parsing.
 
 ---
 
 ## Non-negotiable safety rules
 
-- Never show "safe". Use exactly three outcomes:
-  - `INTERACTION_FOUND`
-  - `NO_INTERACTION_FOUND_IN_CHECKED_SOURCES`
-  - `UNABLE_TO_ASSESS` (unknown/unverified product, missing data)
-- Every warning must come from a **stored, sourced record** (source, source record ID, dataset version). An LLM must never decide that an interaction exists or invent ingredients.
+- Never show "safe". Batch checks use exactly `ALERT_FOUND` / `NO_ALERT_FOUND_IN_CHECKED_SOURCES` / `NOT_CHECKED`.
+- Every alert must come from a **stored, sourced record** (source, source record ID, dataset version). An LLM must
+  never decide that an alert exists or invent ingredients.
 - Never silently guess what a medicine contains. Fuzzy matches are suggestions; the **user confirms**.
 - Don't merge different salts, release forms, routes or products just because names look similar.
-- Keep severity, evidence strength and clinical relevance as separate fields.
 - The app gives decision support only. It never tells users to start/stop/change medicines; it says "consult your doctor or pharmacist".
 - Use synthetic data only. No real patient data.
-- Check DDInter's licence terms before shipping anything built on it.
 
 ---
 
@@ -66,24 +67,15 @@ product (id, brand_name, strength_text, dosage_form, route, manufacturer, verifi
             ├─ external_id (ingredient_id, system: DDINTER|RXNORM|ATC, code)
             └─ ingredient_class (ingredient_id → drug_class_id)
 drug_class (id, name, atc_code)
-interaction_rule (id, subject_a_type, subject_a_id, subject_b_type, subject_b_id,   -- ingredient or drug_class
-                  severity, mechanism, management, evidence_level, clinical_relevance,
-                  source, source_record_id, dataset_version, review_status)
+batch_alert (brand, batch_no, alert_type NSQ|SPURIOUS|RECALL, reason, source, source_record_id, dataset_version)
 dataset_version (id, source, version, imported_at, licence_note)
 -- personal layer (single user for now, no auth)
 medication (id, product_id, status active|stopped, start_date, end_date, batch_no, expiry_date,
-            dose_text, times[] "HH:MM" Asia/Kolkata, check_outcome)
+            dose_text, times[] "HH:MM" Asia/Kolkata)
 dose_log (medication_id, scheduled_for, status taken|skipped|snoozed, snoozed_until)   -- "missed" is derived
 ```
 Also: `product.search_name` (normalised brand, trigram-indexed), `product.composition_text` (what the user typed for
 "Not listed"), `product_ingredient.part_used` (Ayurvedic; amounts in `part` units are proportions).
-
-Rules:
-- Store each pair in a fixed order: `(type, id)` of `a` ≤ `b` (CHECK constraint), so A+B and B+A are the same row. Equal is
-  allowed only for class-with-itself rules (two different NSAIDs).
-- Check interactions on the **base moiety** (losartan, not losartan potassium). Check duplicates on ingredient + strength.
-- Support class-level rules (e.g. NSAIDs + anticoagulants) as well as ingredient-level rules.
-- When a medicine is added, check only the new one against existing ones (n-1 pairs), not every pair again.
 
 ## Medicine matching flow
 
@@ -92,23 +84,21 @@ Rules:
 3. Otherwise fuzzy search with `pg_trgm`, return the top 5 candidates.
 4. User picks one.
 5. If none fits → "Not listed" → user types the composition from the pack → product saved as `UNVERIFIED`.
-6. Any check involving an unverified product returns `UNABLE_TO_ASSESS` for that product until it's reviewed.
-7. "Not listed" entries go into a review queue; verified ones become catalogue products.
+6. "Not listed" entries go into a review queue; verified ones become catalogue products.
 
 Hard cases to test: Pan 40 vs Pan-D (adds domperidone); Combiflam (ibuprofen + paracetamol);
-Dolo + Crocin (duplicate paracetamol); salt forms; diclofenac gel vs tablet; typos like "amoxycillin";
+salt forms; diclofenac gel vs tablet; typos like "amoxycillin";
 Ayurvedic classical formulations (Triphala = amalaki + bibhitaki + haritaki).
 
 ## Data sources
 
-- **DDInter** (drug–drug interactions): CSV downloads from https://ddinter.scbdd.com/ → put them in `data/raw/ddinter/`. Inspect the real schema before designing the importer.
-- **Ingredients seed:** ~200 most-prescribed molecules; the National List of Essential Medicines and the Jan Aushadhi product list are free starting points.
+- **Ingredients seed:** most-prescribed molecules; the National List of Essential Medicines and the Jan Aushadhi product list are free starting points.
 - **Indian brands:** for prototyping only, scraped Indian-medicine datasets (unclear licence, has errors — never treat as verified).
   In use: `indian_medicine_data.csv` (~254k rows) from github.com/junioralive/Indian-Medicine-Dataset in
   `data/raw/india_medicines/`, imported by `app/catalogue.py` as UNVERIFIED products (`product.source =
   IN_MEDICINE_DATASET`, composition text only, no ingredient links). It keeps **at most two** composition parts, so
   3+-drug products are cut off (its "Akt 4 Kit" lists 2 of 4 drugs). There is no free API for Indian brands.
-- **Ayurvedic formulations:** Ayurvedic Formulary of India / Ayurvedic Pharmacopoeia of India. Enter manually with herb, part used and proportion. Herb–drug evidence needs expert review and an evidence-level field.
+- **Ayurvedic formulations:** Ayurvedic Formulary of India / Ayurvedic Pharmacopoeia of India. Enter manually with herb, part used and proportion.
 - Raw downloads stay in `data/raw/` and are not committed if their licence forbids redistribution.
 
 ---
@@ -117,10 +107,10 @@ Ayurvedic classical formulations (Triphala = amalaki + bibhitaki + haritaki).
 
 ```
 backend/    FastAPI app (app/), Alembic (alembic/), pytest (tests/)
-  app/models.py  matching.py  interactions.py  schedule.py  main.py  seed.py  ddinter.py  catalogue.py
-mobile/     Expo app. Routes in src/app/ (tabs: Summary, Medicines, Safety, Timeline; add/ flow; medication/[id])
+  app/models.py  matching.py  schedule.py  batches.py  main.py  seed.py  catalogue.py
+mobile/     Expo app. Routes in src/app/ (tabs: Summary, Medicines, Timeline; add/ flow; medication/[id])
   e2e/flows/*.ad  agent-device test scripts     e2e/run.mjs  runner (resets DB per flow)
-design/     concept screens the UI follows      data/raw/ddinter/  DDInter CSVs (not committed)
+design/     concept screens the UI follows
 docs/bug-reports/  one folder per fixed bug (README + reported/before/after screenshots), written by the
             test-driven-development skill (.claude/skills/) — use it whenever the user pastes a broken screen
 .mcp.json   registers the agent-device MCP server for Claude Code
@@ -179,18 +169,9 @@ Gotchas learned on this machine:
 
 ## Build order
 
-1. **Data proof of concept (current phase):**
-   - Postgres schema + migrations for the model above.
-   - DDInter importer (after inspecting the files).
-   - Seed ~200 ingredients linked to DDInter IDs (hand-verified) and ~50 common Indian brands.
-   - `check_interactions(medicine_list)` → interactions found, duplicate ingredients, and items unable to assess, each with source evidence.
-   - Tests for the hard cases above.
-   - **Acceptance:** given two verified medicines, resolve ingredients, generate pairs, query the local DB and return a traceable result with no live external lookup.
-2. Manual entry API + autocomplete + "Not listed" fallback.
-3. Interaction check on every add; minimal mobile UI showing colour-coded results with sources.
-4. Schedules and reminders.
-5. Ayurvedic layer: 20–30 classical formulations mapped to herbs.
-6. Later: box OCR (ML Kit), then QR parsing.
+Built: data model + catalogue, manual entry + autocomplete + "Not listed", schedules and reminders, timeline +
+journal, batch/expiry tracking. Next (ask first): the batch feature's direction, more official catalogue sources,
+Ayurvedic formulations, then box OCR (ML Kit) and QR parsing.
 
 ## Working conventions
 
@@ -198,7 +179,7 @@ Gotchas learned on this machine:
 - Small, tested steps. Run tests before saying something works.
 - Update the "Current status" section below as phases complete.
 
-## Current status (3 Dec 2026)
+## Current status (4 Dec 2026)
 
 Phases 1–5 are built in a first version. Phase 6 (OCR/QR) is not started, as decided.
 - Backend: schema + migration `0001`, matcher, `check_interactions` (n-1 pairs on add, base moiety, class rules,
@@ -260,5 +241,11 @@ Phases 1–5 are built in a first version. Phase 6 (OCR/QR) is not started, as d
   Must-alert list `app/must_alert.py` (Phansalkar 2012 Table 2, PMID 22539083): 14 pairs (QT pair skipped) expanded
   to 382 ingredient rules, 84 new ingredients, loaded by `seed()`. Unreviewed rules still give INTERACTION_FOUND
   (user decided 4 Dec 2026). `MEDBUDDY_TEST_DDINTER=1 pytest` runs the suite with the real DDInter import too.
-- Not done: ~200 ingredients / 20–30 formulations (needs NLEM / AFI source entry), reviewer UI for the review queue
-  (API only), auth/multi-user, iOS run (needs a Mac), mapping catalogue compositions to ingredients (review step).
+- 4 Dec 2026 (latest): **tracker focus.** Interaction checker removed from the app and moved to
+  `medbuddy-interactions` (interactions/ddinter/must_alert/composition modules, their tests, 23 pass there). MedBuddy:
+  migration `0007`, no `/check` `/safety` `/interaction-reviews` `/review-queue/{id}/suggest`; `POST /medications`
+  returns the medication; no Safety tab (3 tabs), no SafetyReport / review / add-result screens; after adding, the app
+  opens the medicine's detail screen. Flows 08/09 deleted, 01 is now `01-add-medicine.ad`. 29 pytest.
+  The history above describes the removed checker; it is kept for context only.
+- Not done: more ingredients / 20–30 formulations (needs NLEM / AFI source entry), reviewer UI for the review queue
+  (API only), auth/multi-user, iOS run (needs a Mac).

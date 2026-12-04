@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { GlassProvider, GlassTabBar, Target } from '@/components/GlassTabBar';
 
 // Floating glass tab bar (components/GlassTabBar); icons and tab colours live in TAB_META there.
-const TABS = [['index', 'Summary'], ['medicines', 'Medicines'], ['safety', 'Safety'], ['timeline', 'Timeline']];
+const TABS = [['index', 'Summary'], ['medicines', 'Medicines'], ['timeline', 'Timeline']];
 
 export default function TabLayout() {
   const [target, setTarget] = useState<Target | null>(null);

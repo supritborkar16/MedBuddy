@@ -8,14 +8,12 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, object_session
 
-from . import composition, schedule
+from . import schedule
 from .batches import ALERT_FOUND, check_batch
 from .db import get_db
-from .interactions import check_interactions
-from .reviews import attach_reviews, snapshot
 from .matching import normalise, product_out, search
 from .models import (
-    UNVERIFIED, VERIFIED, DatasetVersion, DoseLog, Ingredient, InteractionReview, InteractionRule, JournalEvent, Medication, Product,
+    UNVERIFIED, VERIFIED, DatasetVersion, DoseLog, Ingredient, JournalEvent, Medication, Product,
     ProductIngredient,
 )
 
@@ -51,7 +49,6 @@ def med_out(m: Medication) -> dict:
             "start_date": m.start_date.isoformat(), "end_date": m.end_date and m.end_date.isoformat(),
             "batch_no": m.batch_no, "expiry_date": m.expiry_date and m.expiry_date.isoformat(),
             "expiry": schedule.expiry_status(m), "dose_text": m.dose_text, "times": m.times,
-            "check_outcome": m.check_outcome,
             "batch_check": check_batch(object_session(m), m.product, m.batch_no)}
 
 
@@ -68,7 +65,7 @@ def health():
 
 @app.get("/sources")
 def sources(db: DB):
-    """Every imported dataset (rules, catalogue, batch alerts) with its version, for Settings."""
+    """Every imported dataset (seed, catalogue, batch alerts) with its version, for Settings."""
     return [{"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(),
              "licence_note": d.licence_note} for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
 
@@ -111,12 +108,6 @@ def review_queue(db: DB):
                               or_(Product.source.is_(None), Product.id.in_(used))).order_by(Product.created_at))]
 
 
-@app.get("/review-queue/{pid}/suggest")
-def review_suggest(db: DB, pid: int):
-    """Suggested ingredient mapping for a product's composition text. Read-only: the reviewer confirms via /verify."""
-    return composition.suggest(db, _product(db, pid))
-
-
 class VerifyIngredient(BaseModel):
     ingredient_id: int
     amount: float | None = Field(None, gt=0)
@@ -150,62 +141,6 @@ def ingredients_search(db: DB, q: Annotated[str, Query(min_length=1, max_length=
         select(Ingredient).where(Ingredient.canonical_name.ilike(f"%{q.strip().lower()}%")).limit(20))]
 
 
-# ---------- safety ----------
-
-class CheckBody(BaseModel):
-    product_ids: list[int] = Field(min_length=1, max_length=50)
-
-
-@app.post("/check")
-def check(db: DB, body: CheckBody):
-    return check_interactions(db, [_product(db, i) for i in dict.fromkeys(body.product_ids)])
-
-
-@app.get("/safety")
-def safety(db: DB):
-    meds = _active(db)
-    return attach_reviews(db, check_interactions(db, [m.product for m in meds]), meds)
-
-
-class ReviewIn(BaseModel):
-    rule_id: int
-    medication_a_id: int
-    medication_b_id: int
-    reviewer_name: Text
-    reviewer_role: Literal["doctor", "pharmacist"]
-    reviewed_on: date
-    plan_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
-
-
-@app.post("/interaction-reviews", status_code=201)
-def review_add(db: DB, body: ReviewIn):
-    """Note that one finding was gone over with a doctor/pharmacist. The rule and the outcome never change."""
-    if body.medication_a_id == body.medication_b_id:
-        raise HTTPException(422, "Pick two different medicines")
-    if body.reviewed_on > schedule.now().date():
-        raise HTTPException(422, "The review date cannot be in the future")
-    ma, mb = _med(db, body.medication_a_id), _med(db, body.medication_b_id)
-    rule = db.get(InteractionRule, body.rule_id)
-    found = rule and any(f["rule_id"] == rule.id for f in
-                         check_interactions(db, [ma.product, mb.product])["interactions"])
-    if not found:
-        raise HTTPException(422, "That interaction record does not apply to these two medicines")
-    rv = InteractionReview(**body.model_dump(), rule_dataset_version=rule.dataset_version.version,
-                           rule_severity=rule.severity, medication_snapshot=snapshot(ma, mb))
-    db.add(rv)
-    db.commit()
-    return {"id": rv.id}
-
-
-@app.delete("/interaction-reviews/{rid}", status_code=204)
-def review_delete(db: DB, rid: int):
-    rv = db.get(InteractionReview, rid)
-    if rv is None:
-        raise HTTPException(404, "Review not found")
-    db.delete(rv)
-    db.commit()
-
-
 # ---------- medications ----------
 
 class MedIn(BaseModel):
@@ -234,18 +169,15 @@ def medications(db: DB, status: Literal["active", "stopped", "all"] = "active"):
 
 @app.post("/medications", status_code=201)
 def medication_add(db: DB, body: MedIn):
-    """Add a medicine and check it against the current list (n-1 pairs)."""
     new = _product(db, body.product_id)
     current = _active(db)
     if any(m.product_id == new.id for m in current):
         raise HTTPException(409, f"{new.brand_name} is already in your current medicines")
-    result = check_interactions(db, [m.product for m in current], new=new)
     m = Medication(**body.model_dump(exclude={"start_date", "times"}), times=sorted(set(body.times)),
-                   start_date=body.start_date or schedule.now().date(), status="active",
-                   check_outcome=result["outcome"])
+                   start_date=body.start_date or schedule.now().date(), status="active")
     db.add(m)
     db.commit()
-    return {"medication": med_out(m), "check": attach_reviews(db, result, current + [m])}
+    return med_out(m)
 
 
 @app.patch("/medications/{mid}")
@@ -318,17 +250,12 @@ def summary(db: DB):
     week = schedule.doses(db, today - timedelta(days=6), today)
     upcoming = [d for d in todays if d["status"] in ("pending", "snoozed")]
     expiring = sorted((m for m in meds if m.expiry_date), key=lambda m: m.expiry_date)
-    s = check_interactions(db, [m.product for m in meds])
     return {
         "date": today.isoformat(),
         "doses": todays,
         "taken_today": sum(d["status"] == "taken" for d in todays),
         "total_today": len(todays),
         "next_dose": upcoming[0] if upcoming else None,
-        "safety": {"outcome": s["outcome"], "interactions": len(s["interactions"]),
-                   "pairs": len({frozenset((f["a"]["product_id"], f["b"]["product_id"])) for f in s["interactions"]}),
-                   "duplicates": len(s["duplicates"]), "unable": len(s["unable_to_assess"]),
-                   "headline": s["interactions"][0] if s["interactions"] else None},
         "expiry": {**med_out(expiring[0])["expiry"], "medication_id": expiring[0].id,
                    "brand_name": expiring[0].product.brand_name, "batch_no": expiring[0].batch_no,
                    "expiry_date": expiring[0].expiry_date.isoformat()} if expiring else None,
@@ -360,7 +287,7 @@ def timeline(db: DB, days: int = Query(7, ge=1, le=180)):
     for m in all_meds:
         ings = " + ".join(f"{pi.ingredient.canonical_name} {schedule._amt(pi)}".strip() for pi in m.product.ingredients) \
             or m.product.composition_text
-        events.append(ev(m.start_date.isoformat(), "added", f"Added {m.product.brand_name}", subtitle=m.check_outcome,
+        events.append(ev(m.start_date.isoformat(), "added", f"Added {m.product.brand_name}",
                          detail=ings, medication_id=m.id))
         if m.end_date:
             events.append(ev(m.end_date.isoformat(), "stopped", f"Finished {m.product.brand_name}", detail=ings,

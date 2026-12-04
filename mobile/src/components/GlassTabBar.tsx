@@ -30,7 +30,6 @@ export function GlassProvider({ children, setTarget }: { children: ReactNode; se
 export const TAB_META: Record<string, { icon: TabIconName; color: ColorKey }> = {
   index: { icon: 'heart', color: 'heart' },
   medicines: { icon: 'pill', color: 'fg' },
-  safety: { icon: 'shield', color: 'indigo' },
   timeline: { icon: 'calendar', color: 'taupe' },
 };
 

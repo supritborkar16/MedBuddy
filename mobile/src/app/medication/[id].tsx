@@ -7,7 +7,7 @@ import { MedForm, MedFormValue, expiryForForm, toInput, validate } from '@/compo
 import { Button, Card, GroupLabel, Notice, Pill, Row, Screen, T, useLoad } from '@/components/ui';
 import { Medication, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
-import { OUTCOME_LABEL, amount, cap, fmtDate, space, useColors } from '@/lib/theme';
+import { amount, cap, fmtDate, space, useColors } from '@/lib/theme';
 
 export default function MedicationDetail() {
   const c = useColors();
@@ -70,7 +70,6 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
     <Screen testID="medication-screen" back="Medicines" title={m.product.brand_name}>
       <T v="callout" color={c.fg2}>
         {active ? `Since ${fmtDate(m.start_date)}` : `${fmtDate(m.start_date)} – ${m.end_date ? fmtDate(m.end_date) : ''}`}
-        {m.check_outcome ? ` · Safety check on add: ${OUTCOME_LABEL[m.check_outcome]}` : ''}
       </T>
       {m.product.verification_status === 'UNVERIFIED' ? <Pill text="Unverified · waiting for review" color={c.gray} soft={c.graySoft} /> : null}
 

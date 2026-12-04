@@ -20,12 +20,10 @@ const SNOOZE = [5, 10, 15, 30];
 function sourcesText(list: { source: string; version: string }[] | null) {
   if (!list) return 'Could not load the list of sources from the server.';
   const has = (s: string) => list.filter((d) => d.source === s).map((d) => d.version);
-  const ddinter = has('DDINTER');
   return [
-    has('MEDBUDDY_SEED').length ? 'MedBuddy starter rules (not yet clinically reviewed).' : null,
+    has('MEDBUDDY_SEED').length ? 'MedBuddy starter brands (not yet pharmacist-verified) and test batch alerts.' : null,
     has('IN_MEDICINE_DATASET').length ? 'Indian brand list: unverified online dataset.' : null,
-    ddinter.length ? `DDInter ${ddinter.join(', ')}: imported.` : 'DDInter: not imported yet.',
-    ...list.filter((d) => !['MEDBUDDY_SEED', 'IN_MEDICINE_DATASET', 'DDINTER'].includes(d.source))
+    ...list.filter((d) => !['MEDBUDDY_SEED', 'IN_MEDICINE_DATASET'].includes(d.source))
       .map((d) => `${d.source} ${d.version}: imported.`),
   ].filter(Boolean).join(' ');
 }
@@ -141,13 +139,11 @@ export default function SettingsScreen() {
             onValueChange={(haptics) => update({ haptics })} trackColor={{ true: c.green }} thumbColor="#fff" />} />
       </View>
 
-      <GroupLabel>Safety checks</GroupLabel>
+      <GroupLabel>Data</GroupLabel>
       <View style={[st.card, { backgroundColor: c.card }]}>
-        <SettingRow icon="shield-checkmark" color={c.green} title="Three outcomes, never “safe”"
-          sub="Interaction found · No interaction found in checked sources · Unable to assess" />
         <SettingRow icon="library" color={c.indigo} title="Sources" sub={sourcesText(sources)} />
         <SettingRow icon="help-buoy" color={c.gray} title="Unverified medicines" last
-          sub="Medicines whose ingredients are not confirmed are reported as “Unable to assess” until reviewed." />
+          sub="Catalogue and “Not listed” medicines are shown as unverified until reviewed. Check them against your pack." />
       </View>
 
       <GroupLabel>Connection</GroupLabel>
