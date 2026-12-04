@@ -30,6 +30,7 @@ CLASSES = {
     "Benzodiazepines": "N05BA", "Opioids": "N02A", "Antihistamines": "R06A", "Thyroid hormones": "H03AA",
     "Corticosteroids": "H02AB", "Loop diuretics": "C03C", "Thiazide diuretics": "C03A",
     "Potassium-sparing diuretics": "C03D", "Nitrates": "C01DA", "PDE5 inhibitors": "G04BE",
+    "Vitamins": "A11", "Mineral supplements": "A12", "Iron preparations": "B03A",
 }
 
 # name: (classes, aliases [(alias, type)], salt forms)
@@ -94,6 +95,38 @@ ALLOPATHIC = {
     "isoniazid": ([], [], []),
     "pyrazinamide": ([], [], []),
     "ethambutol": ([], [], ["hydrochloride"]),
+    # Vitamins and minerals (supplements). Mineral entries are the element, whatever salt the pack uses.
+    "vitamin a": (["Vitamins"], [("retinol", "synonym"), ("retinyl acetate", "synonym")], []),
+    "thiamine": (["Vitamins"], [("vitamin b1", "synonym"), ("thiamine mononitrate", "synonym")], []),
+    "riboflavin": (["Vitamins"], [("vitamin b2", "synonym")], []),
+    "niacinamide": (["Vitamins"], [("vitamin b3", "synonym"), ("nicotinamide", "synonym"), ("niacin", "synonym")], []),
+    "pantothenic acid": (["Vitamins"], [("vitamin b5", "synonym"), ("calcium pantothenate", "synonym")], []),
+    "pyridoxine": (["Vitamins"], [("vitamin b6", "synonym"), ("pyridoxine hydrochloride", "synonym")], []),
+    "biotin": (["Vitamins"], [("vitamin b7", "synonym"), ("vitamin h", "synonym")], []),
+    "folic acid": (["Vitamins"], [("vitamin b9", "synonym"), ("folate", "synonym")], []),
+    "vitamin b12": (["Vitamins"], [("methylcobalamin", "synonym"), ("mecobalamin", "synonym"),
+                                   ("cyanocobalamin", "synonym")], []),
+    "vitamin c": (["Vitamins"], [("ascorbic acid", "synonym")], []),
+    "vitamin d3": (["Vitamins"], [("cholecalciferol", "synonym"), ("colecalciferol", "spelling")], []),
+    "vitamin e": (["Vitamins"], [("tocopherol", "synonym"), ("tocopheryl acetate", "synonym")], []),
+    "calcium": (["Mineral supplements"], [("calcium carbonate", "synonym")], []),
+    "iron": (["Mineral supplements", "Iron preparations"],
+             [("ferrous ascorbate", "synonym"), ("ferrous fumarate", "synonym"), ("ferrous sulphate", "synonym")], []),
+    "zinc": (["Mineral supplements"], [("zinc sulphate", "synonym"), ("zinc oxide", "synonym")], []),
+    "magnesium": (["Mineral supplements"], [("magnesium oxide", "synonym")], []),
+    "copper": (["Mineral supplements"], [], []),
+    "manganese": (["Mineral supplements"], [], []),
+    "selenium": (["Mineral supplements"], [("sodium selenate", "synonym"), ("sodium selenite", "synonym")], []),
+    "chromium": (["Mineral supplements"], [("chromium picolinate", "synonym")], []),
+    "iodine": (["Mineral supplements"], [], []),
+    "molybdenum": (["Mineral supplements"], [], []),
+    "phosphorus": (["Mineral supplements"], [], []),
+    "potassium": (["Mineral supplements"], [], []),
+    "lycopene": ([], [], []),
+    "pine bark extract": ([], [], []),
+    "grape seed extract": ([], [], []),
+    "ginseng": ([], [("panax ginseng", "synonym")], []),
+    "l-glutamic acid": ([], [], []),
 }
 Y = "ayurvedic"
 AYURVEDIC = {  # Sanskrit name: aliases (botanical, common)
@@ -197,6 +230,52 @@ BRANDS = [
     ("AKT-4 Kit", "450 mg + 300 mg + 750 mg + 800 mg", "kit", "oral", "Lupin",
      [("rifampicin", 450, "mg"), ("isoniazid", 300, "mg"), ("pyrazinamide", 750, "mg"),
       ("ethambutol hydrochloride", 800, "mg")]),
+]
+
+# Supplements. Simple products carry label amounts (as printed, salt amount where the label gives one).
+# shortcut: the big multivitamins list ingredients without amounts: pharmacy listings disagree on the
+# figures and variants change (A to Z NS vs NS+ vs "New"). Enter amounts from the carton when verifying.
+_B = ["thiamine", "riboflavin", "niacinamide", "pantothenic acid", "pyridoxine"]
+def _multi(*names):  # noqa: E302
+    return [(n, None, None) for n in names]
+BRANDS += [
+    ("Becosules", "B-complex + 150 mg vitamin C", "capsule", "oral", "Pfizer",
+     [("thiamine", 10, "mg"), ("riboflavin", 10, "mg"), ("pyridoxine", 3, "mg"), ("vitamin b12", 15, "mcg"),
+      ("niacinamide", 100, "mg"), ("pantothenic acid", 50, "mg"), ("folic acid", 1.5, "mg"),
+      ("biotin", 100, "mcg"), ("vitamin c", 150, "mg")]),  # Pfizer label (labeling.pfizer.com id 14807)
+    ("Neurobion Forte", "B-complex", "tablet", "oral", "P&G Health",
+     [("thiamine", 10, "mg"), ("riboflavin", 10, "mg"), ("pyridoxine", 3, "mg"), ("vitamin b12", 15, "mcg"),
+      ("niacinamide", 45, "mg"), ("pantothenic acid", 50, "mg")]),
+    ("Shelcal 500", "500 mg + 250 IU", "tablet", "oral", "Torrent", [("calcium", 500, "mg"), ("vitamin d3", 250, "IU")]),
+    ("Cipcal 500", "500 mg + 250 IU", "tablet", "oral", "Cipla", [("calcium", 500, "mg"), ("vitamin d3", 250, "IU")]),
+    ("Uprise-D3 60K", "60000 IU", "capsule", "oral", "Alkem", [("vitamin d3", 60000, "IU")]),
+    ("D-Rise 60K", "60000 IU", "capsule", "oral", "USV", [("vitamin d3", 60000, "IU")]),
+    ("Tayo 60K", "60000 IU", "tablet", "oral", "Eris", [("vitamin d3", 60000, "IU")]),
+    ("Calcirol", "60000 IU", "granules", "oral", "Cadila Pharmaceuticals", [("vitamin d3", 60000, "IU")]),
+    ("Evion 400", "400 mg", "capsule", "oral", "Merck", [("vitamin e", 400, "mg")]),
+    ("Limcee", "500 mg", "chewable tablet", "oral", "Abbott", [("vitamin c", 500, "mg")]),
+    ("Celin 500", "500 mg", "tablet", "oral", "GSK", [("vitamin c", 500, "mg")]),
+    ("Folvite 5", "5 mg", "tablet", "oral", "Pfizer", [("folic acid", 5, "mg")]),
+    ("Methycobal 500", "500 mcg", "tablet", "oral", "Wockhardt", [("vitamin b12", 500, "mcg")]),
+    ("Orofer XT", "100 mg + 1.5 mg", "tablet", "oral", "Emcure", [("iron", 100, "mg"), ("folic acid", 1.5, "mg")]),
+    ("Ferium XT", "100 mg + 1.5 mg", "tablet", "oral", "Emcure", [("iron", 100, "mg"), ("folic acid", 1.5, "mg")]),
+    ("Livogen", "152 mg + 1.5 mg", "tablet", "oral", "P&G Health", [("iron", None, None), ("folic acid", 1.5, "mg")]),  # 152 mg is ferrous fumarate, not elemental iron
+    ("A to Z NS", "multivitamin + multimineral", "tablet", "oral", "Alkem",
+     _multi(*_B, "vitamin a", "vitamin c", "vitamin e", "vitamin b12", "folic acid",
+            "zinc", "copper", "manganese", "selenium", "pine bark extract")),
+    ("A to Z NS+", "multivitamin + multimineral + lycopene", "tablet", "oral", "Alkem",
+     _multi(*_B, "vitamin a", "vitamin c", "vitamin e", "vitamin d3", "vitamin b12", "folic acid", "biotin",
+            "zinc", "copper", "manganese", "selenium", "chromium", "iodine", "lycopene")),
+    ("Supradyn Daily", "multivitamin + multimineral", "tablet", "oral", None,
+     _multi(*_B, "vitamin a", "vitamin c", "vitamin e", "vitamin d3", "vitamin b12", "folic acid", "biotin",
+            "magnesium", "zinc", "copper", "manganese", "selenium", "chromium", "molybdenum", "l-glutamic acid")),
+    ("Zincovit", "multivitamin + multimineral", "tablet", "oral", "Apex",
+     _multi(*_B, "vitamin a", "vitamin c", "vitamin e", "vitamin d3", "vitamin b12", "folic acid",
+            "zinc", "magnesium", "manganese", "iodine", "copper", "selenium", "chromium") + [("grape seed extract", 50, "mg")]),
+    ("Revital H", "multivitamin + multimineral + ginseng", "capsule", "oral", "Sun Pharma",
+     _multi(*[b for b in _B if b != "pantothenic acid"], "vitamin a", "vitamin c", "vitamin e", "vitamin d3",
+            "vitamin b12", "folic acid", "calcium", "phosphorus", "iron", "zinc", "magnesium", "potassium",
+            "manganese", "copper", "iodine", "ginseng")),
 ]
 
 # Classical formulations (Ayurvedic Formulary of India). (name, form, [(herb, parts, part_used)])
@@ -333,6 +412,13 @@ RULES = [
     ((C, "Anticoagulants"), (I, "rifampicin"), "major", "established", "high",
      "Rifampicin strongly speeds up the breakdown of warfarin, apixaban and rivaroxaban, so they may stop working.",
      "Consult your doctor before taking these together; the blood thinner or its monitoring may need to change."),
+    # Minerals bind these medicines in the gut (chelation) and cut how much is absorbed.
+    *[((I, m), (I, "levothyroxine"), "moderate", "established", "high",
+       f"{m.capitalize()} binds levothyroxine in the gut and can stop part of the dose being absorbed.",
+       "Ask your doctor or pharmacist how far apart to take them.") for m in ("calcium", "iron")],
+    *[((I, m), (C, "Fluoroquinolones"), "moderate", "established", "high",
+       f"{m.capitalize()} binds fluoroquinolone antibiotics in the gut, so less of the antibiotic is absorbed.",
+       "Ask your doctor or pharmacist how far apart to take them.") for m in ("calcium", "iron", "zinc", "magnesium")],
 ]
 
 SEED_SOURCE, SEED_VERSION = "MEDBUDDY_SEED", "dev-seed-1"

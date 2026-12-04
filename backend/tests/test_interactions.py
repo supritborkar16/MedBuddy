@@ -80,6 +80,19 @@ def test_gel_and_tablet_duplicate_has_no_summed_dose(db):
     assert {p["route"] for p in d["products"]} == {"topical", "oral"}
 
 
+def test_supplements(db):
+    # Calcium in a supplement reduces levothyroxine absorption; a multivitamin without calcium does not.
+    assert rule_pairs(check(db, "Shelcal 500", "Thyronorm 50")) == {frozenset(("calcium", "levothyroxine"))}
+    assert check(db, "A to Z NS", "Thyronorm 50")["outcome"] == NONE_FOUND
+    assert rule_pairs(check(db, "Zincovit", "Ciplox 500")) == {
+        frozenset((m, "ciprofloxacin")) for m in ("zinc", "magnesium")}
+    # Two vitamin D products: duplicate, summed only when both carry amounts.
+    [d] = check(db, "Uprise-D3 60K", "Tayo 60K")["duplicates"]
+    assert d["ingredient"] == "vitamin d3" and d["total_per_dose"] == {"amount": 120000.0, "unit": "IU"}
+    [d] = check(db, "Uprise-D3 60K", "A to Z NS+")["duplicates"]
+    assert d["ingredient"] == "vitamin d3" and d["total_per_dose"] is None
+
+
 def test_herb_drug(db):
     r = check(db, "Guduchi Churna", "Glycomet 500")
     assert r["outcome"] == FOUND and r["interactions"][0]["evidence_level"] == "limited"
