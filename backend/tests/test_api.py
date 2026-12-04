@@ -103,3 +103,11 @@ def test_sources_lists_imported_datasets(client):
     rows = client.get("/sources").json()
     assert {"source": "MEDBUDDY_SEED", "version": "dev-seed-1"} in [{k: r[k] for k in ("source", "version")} for r in rows]
     assert all(r["imported_at"] and "licence_note" in r for r in rows)
+
+
+def test_summary_counts_medicine_pairs_not_rules(client):
+    # Issue #15: Combiflam + Ecosprin match several rules but are one flagged pair.
+    add(client, "Combiflam")
+    add(client, "Ecosprin 75")
+    s = client.get("/summary").json()["safety"]
+    assert s["interactions"] >= 2 and s["pairs"] == 1

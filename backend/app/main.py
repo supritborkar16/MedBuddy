@@ -326,6 +326,7 @@ def summary(db: DB):
         "total_today": len(todays),
         "next_dose": upcoming[0] if upcoming else None,
         "safety": {"outcome": s["outcome"], "interactions": len(s["interactions"]),
+                   "pairs": len({frozenset((f["a"]["product_id"], f["b"]["product_id"])) for f in s["interactions"]}),
                    "duplicates": len(s["duplicates"]), "unable": len(s["unable_to_assess"]),
                    "headline": s["interactions"][0] if s["interactions"] else None},
         "expiry": {**med_out(expiring[0])["expiry"], "medication_id": expiring[0].id,

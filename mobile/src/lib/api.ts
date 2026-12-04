@@ -140,7 +140,7 @@ export type Dose = {
 export type Adherence = { taken: number; due: number; percent: number | null };
 export type Summary = {
   date: string; doses: Dose[]; taken_today: number; total_today: number; next_dose: Dose | null;
-  safety: { outcome: Outcome; interactions: number; duplicates: number; unable: number; headline: Interaction | null };
+  safety: { outcome: Outcome; interactions: number; pairs: number; duplicates: number; unable: number; headline: Interaction | null };
   expiry: (Medication['expiry'] & { medication_id: number; brand_name: string; batch_no: string | null; expiry_date: string }) | null;
   adherence_7d: Adherence; medication_count: number;
   batch_alerts: { medication_id: number; brand_name: string; batch_no: string; alerts: BatchAlert[] }[];
