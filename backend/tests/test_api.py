@@ -8,13 +8,11 @@ def add(client, q, **kw):
     return r.json()
 
 
-def test_add_runs_check_against_current_list(client, clock):
-    assert add(client, "Ecosprin 75")["check"]["outcome"] == "NO_INTERACTION_FOUND_IN_CHECKED_SOURCES"
-    body = add(client, "Combiflam")
-    assert body["check"]["outcome"] == "INTERACTION_FOUND" and body["check"]["pairs_checked"] == 1
-    assert body["medication"]["check_outcome"] == "INTERACTION_FOUND"
-    s = client.get("/safety").json()
-    assert s["outcome"] == "INTERACTION_FOUND"
+def test_add_returns_the_medication_and_no_safety_check(client, clock):
+    m = add(client, "Combiflam")
+    assert m["product"]["brand_name"] == "Combiflam" and m["status"] == "active"
+    assert "check" not in m and "check_outcome" not in m
+    assert client.get("/safety").status_code == 404 and "safety" not in client.get("/summary").json()
 
 
 def test_cannot_add_same_product_twice(client, clock):
@@ -28,9 +26,7 @@ def test_not_listed_then_review(client, clock):
                                                 "Ibuprofen 400 mg, Paracetamol 325 mg"})
     assert r.status_code == 201 and r.json()["verification_status"] == "UNVERIFIED"
     p = r.json()["id"]
-    add(client, "Ecosprin 75")
-    res = client.post("/medications", json={"product_id": p}).json()["check"]
-    assert res["outcome"] == "UNABLE_TO_ASSESS"
+    assert client.post("/medications", json={"product_id": p}).status_code == 201
     assert [x["id"] for x in client.get("/review-queue").json()] == [p]
 
     ing = {i["canonical_name"]: i["id"] for i in client.get("/ingredients/search", params={"q": "ibuprofen"}).json()}
@@ -38,20 +34,18 @@ def test_not_listed_then_review(client, clock):
     v = client.post(f"/review-queue/{p}/verify", json={"ingredients": [
         {"ingredient_id": ing["ibuprofen"], "amount": 400, "unit": "mg"}]})
     assert v.json()["verification_status"] == "VERIFIED"
-    assert client.get("/safety").json()["outcome"] == "INTERACTION_FOUND"
 
 
 def test_input_validation(client):
     assert client.post("/products/unlisted", json={"brand_name": " ", "composition_text": "x"}).status_code == 422
     assert client.post("/medications", json={"product_id": 1, "times": ["25:00"]}).status_code == 422
     assert client.post("/medications", json={"product_id": 10**6}).status_code == 404
-    assert client.post("/check", json={"product_ids": []}).status_code == 422
 
 
 def test_doses_taken_snoozed_missed(client, clock):
     clock("2026-12-03 07:00")
-    m = add(client, "Telma 40", times=["08:00", "20:00"], dose_text="1 tablet")["medication"]
-    m2 = add(client, "Glycomet 500", times=["14:00"])["medication"]
+    m = add(client, "Telma 40", times=["08:00", "20:00"], dose_text="1 tablet")
+    m2 = add(client, "Glycomet 500", times=["14:00"])
     clock("2026-12-03 09:00")
     ds = client.get("/doses").json()
     assert [(d["time"], d["status"]) for d in ds] == [("08:00", "pending"), ("14:00", "pending"), ("20:00", "pending")]
@@ -77,7 +71,7 @@ def test_doses_taken_snoozed_missed(client, clock):
 
 def test_expiry_and_stop_and_timeline(client, clock):
     clock("2026-12-01 07:00")
-    m = add(client, "Dolo 650", times=["08:00"], batch_no="DL2411", expiry_date="2026-12-20")["medication"]
+    m = add(client, "Dolo 650", times=["08:00"], batch_no="DL2411", expiry_date="2026-12-20")
     assert m["expiry"] == {"status": "expires_soon", "days_left": 19}
     clock("2026-12-03 12:00")
     assert client.get("/summary").json()["expiry"]["brand_name"] == "Dolo 650"
@@ -93,6 +87,13 @@ def test_expiry_and_stop_and_timeline(client, clock):
 
 
 def test_patch_schedule(client, clock):
-    m = add(client, "Pan 40")["medication"]
+    m = add(client, "Pan 40")
     r = client.patch(f"/medications/{m['id']}", json={"times": ["20:00", "08:00", "08:00"]})
     assert r.json()["times"] == ["08:00", "20:00"]
+
+
+def test_sources_lists_imported_datasets(client):
+    # Settings reads this instead of a hard-coded "DDInter: not imported yet" (issue #14).
+    rows = client.get("/sources").json()
+    assert {"source": "MEDBUDDY_SEED", "version": "dev-batch-1"} in [{k: r[k] for k in ("source", "version")} for r in rows]
+    assert all(r["imported_at"] and "licence_note" in r for r in rows)

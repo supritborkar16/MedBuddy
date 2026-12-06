@@ -38,7 +38,7 @@ def test_unflagged_and_missing_batch(db):
 def test_api_medication_and_summary_show_alert(client, db, clock):
     pid = _p(db, "Combiflam").id
     assert client.get("/batch-check", params={"product_id": pid, "batch_no": "cfm2301"}).json()["status"] == ALERT_FOUND
-    med = client.post("/medications", json={"product_id": pid, "batch_no": "CFM-2301", "times": ["09:00"]}).json()["medication"]
+    med = client.post("/medications", json={"product_id": pid, "batch_no": "CFM-2301", "times": ["09:00"]}).json()
     assert med["batch_check"]["status"] == ALERT_FOUND
     s = client.get("/summary").json()
     assert [b["brand_name"] for b in s["batch_alerts"]] == ["Combiflam"]

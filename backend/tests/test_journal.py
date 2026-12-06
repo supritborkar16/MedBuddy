@@ -14,7 +14,7 @@ def test_journal_entries_merge_into_timeline(client, clock):
     ev = client.get("/timeline", params={"days": 112}).json()["events"]
     assert [e["kind"] for e in ev] == ["added", "lab", "visit"]  # newest first
     added, lab_ev, visit_ev = ev
-    assert added["detail"] == "amoxicillin trihydrate 500 mg" and added["subtitle"] == "NO_INTERACTION_FOUND_IN_CHECKED_SOURCES"
+    assert added["detail"] == "amoxicillin trihydrate 500 mg" and added["subtitle"] is None
     assert (lab_ev["journal_id"], lab_ev["place"], lab_ev["detail"]) == (lab["id"], None, "HbA1c 7.1 %")
     assert (visit_ev["time"], visit_ev["place"], visit_ev["medication_id"]) == ("17:30", "Clinic", None)
 
@@ -35,7 +35,7 @@ def test_journal_validation(client, clock):
 
 def test_finished_medicine_reads_as_finished(client, clock):
     clock("2026-12-03 09:00")
-    m = add(client, "Dolo 650")["medication"]
+    m = add(client, "Dolo 650")
     client.post(f"/medications/{m['id']}/stop")
     titles = [e["title"] for e in client.get("/timeline").json()["events"]]
     assert "Finished Dolo 650" in titles

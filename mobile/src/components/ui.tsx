@@ -3,9 +3,9 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlarmClock, Archive, Bell, Calendar, CalendarClock, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
-  CircleAlert, CircleCheck, CircleHelp, CircleX, Clock, CloudMoon, CloudSun, FileText, FlaskConical, Hand, Heart,
-  Hourglass, Info, Layers, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Play, Plus, Search, Server,
-  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, TriangleAlert, User, X,
+  CircleAlert, CircleHelp, Clock, FileText, FlaskConical, Hand, Heart,
+  Hourglass, Info, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Plus, Search, Server,
+  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, User, X,
 } from 'lucide-react-native';
 import { ComponentRef, ReactNode, useCallback, useRef, useState } from 'react';
 import {
@@ -21,17 +21,17 @@ import { darken, elevation, lighten, radius, space, type, useColors } from '@/li
 
 /** Every icon in the app (Lucide line art, design/medbuddy-style.md "Icons"). Add new ones here, nowhere else. */
 const ICONS = {
-  'add': Plus, 'add-circle': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive,
+  'add': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive,
   'batch-alert': ShieldAlert, 'calendar': CalendarDays, 'calendar-outline': Calendar, 'checkbox': SquareCheck,
-  'checkmark': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight, 'circle-check': CircleCheck,
-  'circle-x': CircleX, 'close': X, 'cloudy-night': CloudMoon, 'cube': Package, 'document-text': FileText, 'duplicate': Layers,
+  'checkmark': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight,
+  'close': X, 'cube': Package, 'document-text': FileText,
   'expiry': CalendarClock, 'flask': FlaskConical, 'hand-left': Hand, 'heart': Heart, 'help-buoy': LifeBuoy,
-  'hourglass': Hourglass, 'information-circle': Info, 'library': Library, 'medical': PillGlyph, 'medkit': Stethoscope,
-  'moon': Moon, 'notifications': Bell, 'partly-sunny': CloudSun, 'pen': PenLine, 'person': User,
-  'phone-portrait': Smartphone, 'pill': PillGlyph, 'play': Play, 'search': Search, 'server': Server,
+  'hourglass': Hourglass, 'information-circle': Info, 'library': Library, 'medkit': Stethoscope,
+  'moon': Moon, 'notifications': Bell, 'pen': PenLine, 'person': User,
+  'phone-portrait': Smartphone, 'pill': PillGlyph, 'search': Search, 'server': Server,
   'share-outline': Share, 'shield': Shield, 'shield-checkmark': ShieldCheck, 'square-outline': Square,
   'stats-chart': ChartColumn, 'stop-circle': Square, 'storefront': Store, 'sunny': Sun, 'time': Clock,
-  'time-outline': Clock, 'trash': Trash2, 'unknown': CircleHelp, 'warning': TriangleAlert,
+  'time-outline': Clock, 'trash': Trash2, 'unknown': CircleHelp,
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -102,12 +102,15 @@ export function Screen({ title, eyebrow, back, right, children, loading, onRefre
   const bottom = bottomSpace + (glass?.inset ?? 0);
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
-      <BlurTargetView ref={target} style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* paddingTop here, not in the scroll content: content clips below the status bar instead of sliding under it. */}
+      <BlurTargetView ref={target} style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
       <ScrollView
         testID={testID}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: space.lg, paddingTop: top + space.xs, paddingBottom: bottom, gap: space.sm }}
+        contentContainerStyle={{ padding: space.lg, paddingTop: space.xs, paddingBottom: bottom, gap: space.sm }}
         keyboardShouldPersistTaps="handled"
+        // No bounce or glow: content that fits stays put. iOS pull-to-refresh needs the bounce, so keep it there.
+        overScrollMode="never" bounces={!!onRefresh}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!loading} onRefresh={onRefresh} tintColor={c.fg2} colors={[c.fg]} /> : undefined}>
         {(back || right || eyebrow) ? (
           <View style={s.navTop}>
@@ -234,7 +237,9 @@ export function Button({ title, onPress, testID, kind = 'primary', disabled, bus
       {busy ? <ActivityIndicator color={fg} /> : (
         <>
           {icon ? <Icon name={icon} size={18} color={fg} /> : null}
-          <T v="headline" color={fg}>{title}</T>
+          {/* One centred line, never a ragged wrap. Not adjustsFontSizeToFit: on Android with a system font scale > 1 it
+              cut "Add and Check Safety" to "Add and Check". Keep labels short instead. */}
+          <T v="headline" color={fg} numberOfLines={1} style={{ flexShrink: 1, textAlign: 'center' }}>{title}</T>
         </>
       )}
     </Pressable>
@@ -269,9 +274,12 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel>{label}</FieldLabel>
-      {/* Caller style is merged, never replaces ours: replacing it left the text black on a dark screen. */}
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} {...props}
-        style={[s.input, type.body, { backgroundColor: c.card, color: c.fg }, elevation(c), style]} />
+      {/* The box is a View: Android resets a TextInput's padding when its background changes (theme switch).
+          Caller style is merged, never replaces ours: replacing it left the text black on a dark screen. */}
+      <View style={[s.inputBox, { backgroundColor: c.card }, elevation(c)]}>
+        <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} {...props}
+          style={[s.input, type.body, { color: c.fg }, style]} />
+      </View>
     </View>
   );
 }
@@ -324,7 +332,8 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center' },
   chip: { borderRadius: radius.pill, paddingHorizontal: space.lg, minHeight: 40, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   chipSmall: { paddingHorizontal: 14, minHeight: 32 },
-  input: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: space.md },
+  inputBox: { borderRadius: radius.md },
+  input: { paddingHorizontal: 14, paddingVertical: space.md, minHeight: 50 }, // same box as MedForm's select rows
   notice: { borderRadius: radius.lg, padding: 14 },
 });
 

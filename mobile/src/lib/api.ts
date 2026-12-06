@@ -48,12 +48,12 @@ export const api = {
     call<Product>('/products/unlisted', { method: 'POST', body }),
   medications: (status: 'active' | 'stopped' | 'all' = 'active') => call<Medication[]>(`/medications?status=${status}`),
   addMedication: (body: MedicationInput) =>
-    call<{ medication: Medication; check: CheckResult }>('/medications', { method: 'POST', body }),
+    call<Medication>('/medications', { method: 'POST', body }),
   updateMedication: (id: number, body: Partial<MedicationInput>) =>
     call<Medication>(`/medications/${id}`, { method: 'PATCH', body }),
   stopMedication: (id: number) => call<Medication>(`/medications/${id}/stop`, { method: 'POST' }),
   deleteMedication: (id: number) => call<null>(`/medications/${id}`, { method: 'DELETE' }),
-  safety: () => call<CheckResult>('/safety'),
+  sources: () => call<{ source: string; version: string; imported_at: string; licence_note: string }[]>('/sources'),
   batchCheck: (productId: number, batchNo: string) =>
     call<BatchCheck>(`/batch-check?product_id=${productId}&batch_no=${encodeURIComponent(batchNo)}`),
   logDose: (body: { medication_id: number; scheduled_for: string; status: 'taken' | 'skipped' | 'snoozed'; snooze_minutes?: number }) =>
@@ -64,8 +64,6 @@ export const api = {
   addJournal: (body: JournalInput) => call<JournalInput & { id: number }>('/journal', { method: 'POST', body }),
   deleteJournal: (id: number) => call<null>(`/journal/${id}`, { method: 'DELETE' }),
 };
-
-export type Outcome = 'INTERACTION_FOUND' | 'NO_INTERACTION_FOUND_IN_CHECKED_SOURCES' | 'UNABLE_TO_ASSESS';
 
 export type ProductIngredient = {
   ingredient_id: number; name: string; system: string; amount: number | null; unit: string | null; part_used: string | null;
@@ -82,7 +80,7 @@ export type Medication = {
   id: number; product: Product; status: 'active' | 'stopped'; start_date: string; end_date: string | null;
   batch_no: string | null; expiry_date: string | null;
   expiry: { status: 'expired' | 'expires_soon' | 'ok' | 'unknown'; days_left: number | null };
-  dose_text: string | null; times: string[]; check_outcome: Outcome | null; batch_check: BatchCheck;
+  dose_text: string | null; times: string[]; batch_check: BatchCheck;
 };
 /** Batch alerts: exact brand + batch match against stored regulator alerts. Never "safe". */
 export type BatchStatus = 'ALERT_FOUND' | 'NO_ALERT_FOUND_IN_CHECKED_SOURCES' | 'NOT_CHECKED';
@@ -96,25 +94,6 @@ export type MedicationInput = {
   product_id: number; dose_text?: string | null; times?: string[]; batch_no?: string | null; expiry_date?: string | null;
 };
 
-type Side = { product_id: number; brand_name: string; route: string; ingredient: string };
-export type Interaction = {
-  a: Side; b: Side; matched_on: { type: string; name: string }[];
-  severity: string; evidence_level: string | null; clinical_relevance: string | null;
-  mechanism: string | null; management: string | null;
-  source: { source: string; source_record_id: string; dataset_version: string; review_status: string };
-};
-export type Duplicate = {
-  ingredient_id: number; ingredient: string;
-  products: { product_id: number; brand_name: string; route: string; ingredient: string; amount: number | null; unit: string | null }[];
-  total_per_dose: { amount: number; unit: string } | null;
-};
-export type CheckResult = {
-  outcome: Outcome; checked_products: { id: number; brand_name: string }[]; new_product_id: number | null;
-  pairs_checked: number; interactions: Interaction[]; duplicates: Duplicate[];
-  unable_to_assess: { product_id: number; brand_name: string; reason: string }[];
-  checked_sources: { source: string; version: string }[]; disclaimer: string;
-};
-
 export type DoseStatus = 'pending' | 'taken' | 'skipped' | 'snoozed' | 'missed';
 export type Dose = {
   medication_id: number; brand_name: string; dose_text: string | null; ingredients_text: string;
@@ -123,7 +102,6 @@ export type Dose = {
 export type Adherence = { taken: number; due: number; percent: number | null };
 export type Summary = {
   date: string; doses: Dose[]; taken_today: number; total_today: number; next_dose: Dose | null;
-  safety: { outcome: Outcome; interactions: number; duplicates: number; unable: number; headline: Interaction | null };
   expiry: (Medication['expiry'] & { medication_id: number; brand_name: string; batch_no: string | null; expiry_date: string }) | null;
   adherence_7d: Adherence; medication_count: number;
   batch_alerts: { medication_id: number; brand_name: string; batch_no: string; alerts: BatchAlert[] }[];

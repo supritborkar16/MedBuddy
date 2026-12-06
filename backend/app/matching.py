@@ -21,7 +21,7 @@ def normalise(text: str) -> str:
 
 
 def _ingredient_ids(db: Session, n: str, fuzzy: bool) -> dict[int, float]:
-    """Base-moiety ids whose canonical name or alias matches, with a score."""
+    """Base-moiety ids whose name or alias matches, scored (a salt form counts as its base)."""
     names = (select(Ingredient.id.label("iid"), func.lower(Ingredient.canonical_name).label("name"))
              .union_all(select(IngredientAlias.ingredient_id, func.lower(IngredientAlias.alias))).subquery())
     if fuzzy:

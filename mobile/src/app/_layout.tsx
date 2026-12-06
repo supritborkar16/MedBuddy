@@ -21,9 +21,7 @@ function Root() {
       {/* Screens draw their own iOS-style nav row and large title (components/ui Screen). */}
       {/* Themed confirm / error sheet for every screen (components/Confirm): no native Alert anywhere. */}
       <ConfirmProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-          <Stack.Screen name="add/result" options={{ gestureEnabled: false }} />
-        </Stack>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
       </ConfirmProvider>
     </ThemeProvider>
   );

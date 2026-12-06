@@ -30,10 +30,14 @@ def database():
 
 @pytest.fixture(autouse=True)
 def clean():
+    with engine.begin() as c:
+        last = c.execute(text("SELECT coalesce(max(id), 0) FROM product")).scalar()
     yield
     with engine.begin() as c:
         c.execute(text("TRUNCATE dose_log, medication, journal_event RESTART IDENTITY CASCADE"))
-        c.execute(text("DELETE FROM product WHERE verification_status = 'UNVERIFIED'"))
+        # Every product the test made, verified ones too, so none leak into the e2e flows' search results.
+        c.execute(text("DELETE FROM product_ingredient WHERE product_id > :last"), {"last": last})
+        c.execute(text("DELETE FROM product WHERE id > :last OR verification_status = 'UNVERIFIED'"), {"last": last})
 
 
 @pytest.fixture

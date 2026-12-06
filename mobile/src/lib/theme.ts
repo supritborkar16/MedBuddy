@@ -1,7 +1,6 @@
 import { DarkTheme, DefaultTheme } from 'expo-router';
 import { Platform, TextStyle, ViewStyle, useColorScheme } from 'react-native';
 
-import type { Outcome } from './api';
 
 // "Paper & Glass" design system: design/medbuddy-style.md (approved). Cream paper + warm ink, no blue for actions.
 // red/orange/green/gray carry medical meaning only; heart/capsule/indigo/taupe/plum are tab and journal tints.
@@ -73,27 +72,12 @@ export function elevation(c: Colors, level: 'card' | 'float' = 'card'): ViewStyl
   };
 }
 
-// Never "safe": three outcomes only.
-export const OUTCOME_LABEL: Record<Outcome, string> = {
-  INTERACTION_FOUND: 'Interaction found',
-  NO_INTERACTION_FOUND_IN_CHECKED_SOURCES: 'No interaction found in checked sources',
-  UNABLE_TO_ASSESS: 'Unable to assess',
-};
-
 export const ALERT_LABEL = { NSQ: 'Not of standard quality', SPURIOUS: 'Spurious product', RECALL: 'Recalled' } as const;
 export const BATCH_LABEL = {
   ALERT_FOUND: 'Batch alert found',
   NO_ALERT_FOUND_IN_CHECKED_SOURCES: 'No alert found for this batch in checked sources',
   NOT_CHECKED: 'Add the batch number from the pack to check it',
 } as const;
-
-export function outcomeColor(c: Colors, o: Outcome | null) {
-  return o === 'INTERACTION_FOUND' ? c.red : o === 'UNABLE_TO_ASSESS' ? c.gray : c.green;
-}
-
-export function severityColor(c: Colors, s: string) {
-  return s === 'major' ? c.red : s === 'moderate' ? c.orange : c.gray;
-}
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session, object_session
 from . import schedule
 from .batches import ALERT_FOUND, check_batch
 from .db import get_db
-from .interactions import check_interactions
 from .matching import normalise, product_out, search
-from .models import UNVERIFIED, VERIFIED, DoseLog, Ingredient, JournalEvent, Medication, Product, ProductIngredient
+from .models import (
+    UNVERIFIED, VERIFIED, DatasetVersion, DoseLog, Ingredient, JournalEvent, Medication, Product,
+    ProductIngredient,
+)
 
 app = FastAPI(title="MedBuddy")
 # shortcut: open CORS and no auth for a single-user local prototype, lock down before any deployment
@@ -47,7 +49,6 @@ def med_out(m: Medication) -> dict:
             "start_date": m.start_date.isoformat(), "end_date": m.end_date and m.end_date.isoformat(),
             "batch_no": m.batch_no, "expiry_date": m.expiry_date and m.expiry_date.isoformat(),
             "expiry": schedule.expiry_status(m), "dose_text": m.dose_text, "times": m.times,
-            "check_outcome": m.check_outcome,
             "batch_check": check_batch(object_session(m), m.product, m.batch_no)}
 
 
@@ -60,6 +61,13 @@ def batch_check(db: DB, product_id: int, batch_no: Annotated[str, Query(max_leng
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/sources")
+def sources(db: DB):
+    """Every imported dataset (seed, catalogue, batch alerts) with its version, for Settings."""
+    return [{"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(),
+             "licence_note": d.licence_note} for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
 
 
 # ---------- catalogue ----------
@@ -133,22 +141,6 @@ def ingredients_search(db: DB, q: Annotated[str, Query(min_length=1, max_length=
         select(Ingredient).where(Ingredient.canonical_name.ilike(f"%{q.strip().lower()}%")).limit(20))]
 
 
-# ---------- safety ----------
-
-class CheckBody(BaseModel):
-    product_ids: list[int] = Field(min_length=1, max_length=50)
-
-
-@app.post("/check")
-def check(db: DB, body: CheckBody):
-    return check_interactions(db, [_product(db, i) for i in dict.fromkeys(body.product_ids)])
-
-
-@app.get("/safety")
-def safety(db: DB):
-    return check_interactions(db, [m.product for m in _active(db)])
-
-
 # ---------- medications ----------
 
 class MedIn(BaseModel):
@@ -177,18 +169,15 @@ def medications(db: DB, status: Literal["active", "stopped", "all"] = "active"):
 
 @app.post("/medications", status_code=201)
 def medication_add(db: DB, body: MedIn):
-    """Add a medicine and check it against the current list (n-1 pairs)."""
     new = _product(db, body.product_id)
     current = _active(db)
     if any(m.product_id == new.id for m in current):
         raise HTTPException(409, f"{new.brand_name} is already in your current medicines")
-    result = check_interactions(db, [m.product for m in current], new=new)
     m = Medication(**body.model_dump(exclude={"start_date", "times"}), times=sorted(set(body.times)),
-                   start_date=body.start_date or schedule.now().date(), status="active",
-                   check_outcome=result["outcome"])
+                   start_date=body.start_date or schedule.now().date(), status="active")
     db.add(m)
     db.commit()
-    return {"medication": med_out(m), "check": result}
+    return med_out(m)
 
 
 @app.patch("/medications/{mid}")
@@ -261,16 +250,12 @@ def summary(db: DB):
     week = schedule.doses(db, today - timedelta(days=6), today)
     upcoming = [d for d in todays if d["status"] in ("pending", "snoozed")]
     expiring = sorted((m for m in meds if m.expiry_date), key=lambda m: m.expiry_date)
-    s = check_interactions(db, [m.product for m in meds])
     return {
         "date": today.isoformat(),
         "doses": todays,
         "taken_today": sum(d["status"] == "taken" for d in todays),
         "total_today": len(todays),
         "next_dose": upcoming[0] if upcoming else None,
-        "safety": {"outcome": s["outcome"], "interactions": len(s["interactions"]),
-                   "duplicates": len(s["duplicates"]), "unable": len(s["unable_to_assess"]),
-                   "headline": s["interactions"][0] if s["interactions"] else None},
         "expiry": {**med_out(expiring[0])["expiry"], "medication_id": expiring[0].id,
                    "brand_name": expiring[0].product.brand_name, "batch_no": expiring[0].batch_no,
                    "expiry_date": expiring[0].expiry_date.isoformat()} if expiring else None,
@@ -302,7 +287,7 @@ def timeline(db: DB, days: int = Query(7, ge=1, le=180)):
     for m in all_meds:
         ings = " + ".join(f"{pi.ingredient.canonical_name} {schedule._amt(pi)}".strip() for pi in m.product.ingredients) \
             or m.product.composition_text
-        events.append(ev(m.start_date.isoformat(), "added", f"Added {m.product.brand_name}", subtitle=m.check_outcome,
+        events.append(ev(m.start_date.isoformat(), "added", f"Added {m.product.brand_name}",
                          detail=ings, medication_id=m.id))
         if m.end_date:
             events.append(ev(m.end_date.isoformat(), "stopped", f"Finished {m.product.brand_name}", detail=ings,

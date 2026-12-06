@@ -6,7 +6,7 @@ import { useConfirm } from '@/components/Confirm';
 import { useTabInset } from '@/components/GlassTabBar';
 import { Badge, Card, Chip, GroupLabel, Icon, IconName, LoadState, Pill, Screen, T, useLoad } from '@/components/ui';
 import { Dose, Timeline, TimelineEvent, api } from '@/lib/api';
-import { Colors, MONTHS, OUTCOME_LABEL, fmtDate, outcomeColor, radius, type, useColors } from '@/lib/theme';
+import { Colors, MONTHS, fmtDate, radius, type, useColors } from '@/lib/theme';
 
 const WEEKS = 16;
 const DAYS = WEEKS * 7;
@@ -20,14 +20,10 @@ const isMed = (k: TimelineEvent['kind']) => k === 'added' || k === 'stopped' || 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parse = (s: string) => new Date(`${s}T00:00:00`);
 
-/** Journal badge per event: outcome colour for medicine changes, tab/journal tints for hand-entered events. */
+/** Journal badge per event: status colour for medicine changes, tab/journal tints for hand-entered events. */
 function eventLook(c: Colors, e: TimelineEvent): { icon: IconName; color: string; soft: string } {
   switch (e.kind) {
-    case 'added': {
-      const o = (e.subtitle ?? 'UNABLE_TO_ASSESS') as keyof typeof OUTCOME_LABEL;
-      const col = outcomeColor(c, o);
-      return { icon: 'add', color: col, soft: col === c.red ? c.redSoft : col === c.green ? c.greenSoft : c.graySoft };
-    }
+    case 'added': return { icon: 'add', color: c.green, soft: c.greenSoft };
     case 'stopped': return { icon: 'stop-circle', color: c.gray, soft: c.graySoft };
     case 'missed': return { icon: 'alert-circle', color: c.orange, soft: c.orangeSoft };
     case 'visit': return { icon: 'medkit', color: c.indigo, soft: c.indigoSoft };
@@ -214,7 +210,6 @@ export default function TimelineScreen() {
               lastMonth = month;
               lastDate = d;
               const look = eventLook(c, e);
-              const outcome = e.kind === 'added' && e.subtitle ? e.subtitle as keyof typeof OUTCOME_LABEL : null;
               return (
                 <View key={`${e.kind}-${e.journal_id ?? e.medication_id}-${e.date}-${i}`}>
                   {gapMonths > 0 ? <Text style={[st.gap, { color: c.fg3 }]}>{gapMonths} month{gapMonths > 1 ? 's' : ''} with no events</Text> : null}
@@ -234,12 +229,6 @@ export default function TimelineScreen() {
                       <T v="subhead">{e.title}</T>
                       {e.kind === 'missed' && e.subtitle ? <Text style={[st.p, { color: c.fg2 }]}>{e.subtitle}</Text> : null}
                       {e.detail ? <Text style={[st.p, { color: c.fg2 }]}>{e.detail}</Text> : null}
-                      {outcome ? (
-                        <View style={{ marginTop: 6 }}>
-                          <Pill text={outcome === 'INTERACTION_FOUND' ? 'Interaction found · see Safety' : OUTCOME_LABEL[outcome]}
-                            color={outcomeColor(c, outcome)} soft={look.soft} />
-                        </View>
-                      ) : null}
                     </Card>
                   </Pressable>
                 </View>

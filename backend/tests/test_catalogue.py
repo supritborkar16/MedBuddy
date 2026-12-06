@@ -33,19 +33,13 @@ def test_import_is_unverified_suggestions_only(client, clock, db, tmp_path):
     assert [r["brand_name"] for r in akt].count("AKT-4 Kit") == 1 and "Akt 4 Kit" not in [r["brand_name"] for r in akt]
 
     assert client.get("/review-queue").json() == []  # unused catalogue rows are not review work
-    res = add(client, "ascoril ls")["check"]
-    assert res["outcome"] == "UNABLE_TO_ASSESS" and "online catalogue" in res["unable_to_assess"][0]["reason"]
-    assert all(s["source"] != "IN_MEDICINE_DATASET" for s in res["checked_sources"])
-    assert add(client, "Dolo 650")["check"]["outcome"] == "UNABLE_TO_ASSESS"
+    add(client, "ascoril ls")
+    add(client, "Dolo 650")
     assert [p["brand_name"] for p in client.get("/review-queue").json()] == ["Ascoril LS Syrup"]
 
 
-def test_akt_4_has_all_four_drugs_and_rifampicin_rule(client, clock):
+def test_akt_4_has_all_four_drugs(client, clock):
     akt = client.get(f"/products/{pid(client, 'akt 4')}").json()
     assert akt["verification_status"] == "VERIFIED"
     assert {i["name"] for i in akt["ingredients"]} == {"rifampicin", "isoniazid", "pyrazinamide",
                                                        "ethambutol hydrochloride"}
-    add(client, "akt 4")
-    check = add(client, "Warf 5")["check"]
-    assert check["outcome"] == "INTERACTION_FOUND"
-    assert check["interactions"][0]["source"]["source"] == "MEDBUDDY_SEED"
