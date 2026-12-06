@@ -103,4 +103,6 @@ What this machine needs:
   parser) and fixes #13, #14, #15 (PR #16). Same day: pivot to a tracker. Checker moved to MedInt, migration `0007`
   dropped its tables, Safety tab removed (three tabs: Summary, Medicines, Timeline), adding a medicine opens its
   detail screen (PR #17, based on #16). Neither PR is merged yet.
-- 6 Dec 2026: CLAUDE.md rewritten; rules that code can check moved into `test_repo_rules.py`.
+- 6 Dec 2026: CLAUDE.md rewritten; rules that code can check moved into `test_repo_rules.py`. Checker leftovers
+  removed: migration `0008` drops `drug_class`, `ingredient_class`, `external_id`; seed has no drug classes; DDInter
+  mapping, the Safety tab's shield icon and unused icons deleted.

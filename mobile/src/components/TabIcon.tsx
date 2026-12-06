@@ -3,23 +3,20 @@ import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop
 
 // Approved tab icons (design/medbuddy-style.md "Icons · 1"): selected = glossy 3D object, otherwise = glass outline.
 // Drawn on a 48 grid. react-native-svg has no blur filters, so shine and shadow use soft radial gradients instead.
-export type TabIconName = 'heart' | 'pill' | 'shield' | 'calendar';
+export type TabIconName = 'heart' | 'pill' | 'calendar';
 
 const HEART = 'M24 41C10 31 5 24 5 16.5 5 10.5 9.6 6 15.2 6c3.8 0 7 2.2 8.8 5.4C25.8 8.2 29 6 32.8 6 38.4 6 43 10.5 43 16.5 43 24 38 31 24 41Z';
-const SHIELD = 'M24 4 40 9.5V22c0 10-7 17.5-16 22-9-4.5-16-12-16-22V9.5Z';
 
 /** Gradient stops per object (light top-left → deep bottom-right). */
 const FILL: Record<TabIconName, [string, string, string]> = {
   heart: ['#FFA191', '#F2513F', '#C42E27'],
   pill: ['#FFFFFF', '#F1EEEA', '#CFC9C2'],
-  shield: ['#6683FF', '#2E46C6', '#19288A'],
   calendar: ['#C9BEB6', '#ADA29A', '#948982'],
 };
 
 function Shape({ name, fill, stroke, sw, dy = 0 }: { name: TabIconName; fill: string; stroke?: string; sw?: number; dy?: number }) {
   const t = dy ? `translate(0 ${dy})` : undefined;
   if (name === 'heart') return <Path d={HEART} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" transform={t} />;
-  if (name === 'shield') return <Path d={SHIELD} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" transform={t} />;
   if (name === 'pill') return <Rect x="7" y={16 + dy} width="34" height="16" rx="8" fill={fill} stroke={stroke} strokeWidth={sw} transform="rotate(-45 24 24)" />;
   return <Rect x="7" y={10 + dy} width="34" height="31" rx="6" fill={fill} stroke={stroke} strokeWidth={sw} />;
 }
@@ -60,7 +57,6 @@ export function TabIcon({ name, on, size = 30 }: { name: TabIconName; on: boolea
             </G>
           )}
           {name === 'heart' && <Ellipse cx="15.5" cy="14" rx="6" ry="3.6" fill={`url(#h${id})`} transform="rotate(-30 15.5 14)" />}
-          {name === 'shield' && <Ellipse cx="17" cy="13" rx="6" ry="3" fill={`url(#h${id})`} transform="rotate(-20 17 13)" />}
           {name === 'pill' && <Ellipse cx="17" cy="23" rx="6.5" ry="2" fill={`url(#h${id})`} transform="rotate(-45 17 23)" />}
           {name === 'calendar' && <Rect x="10" y="12" width="28" height="3" rx="1.5" fill="#FFFFFF" opacity={0.35} />}
         </G>

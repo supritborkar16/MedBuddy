@@ -3,9 +3,9 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlarmClock, Archive, Bell, Calendar, CalendarClock, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
-  CircleAlert, CircleCheck, CircleHelp, CircleX, Clock, CloudMoon, CloudSun, FileText, FlaskConical, Hand, Heart,
-  Hourglass, Info, Layers, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Play, Plus, Search, Server,
-  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, TriangleAlert, User, X,
+  CircleAlert, CircleHelp, Clock, FileText, FlaskConical, Hand, Heart,
+  Hourglass, Info, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Plus, Search, Server,
+  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, User, X,
 } from 'lucide-react-native';
 import { ComponentRef, ReactNode, useCallback, useRef, useState } from 'react';
 import {
@@ -21,17 +21,17 @@ import { darken, elevation, lighten, radius, space, type, useColors } from '@/li
 
 /** Every icon in the app (Lucide line art, design/medbuddy-style.md "Icons"). Add new ones here, nowhere else. */
 const ICONS = {
-  'add': Plus, 'add-circle': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive,
+  'add': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive,
   'batch-alert': ShieldAlert, 'calendar': CalendarDays, 'calendar-outline': Calendar, 'checkbox': SquareCheck,
-  'checkmark': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight, 'circle-check': CircleCheck,
-  'circle-x': CircleX, 'close': X, 'cloudy-night': CloudMoon, 'cube': Package, 'document-text': FileText, 'duplicate': Layers,
+  'checkmark': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight,
+  'close': X, 'cube': Package, 'document-text': FileText,
   'expiry': CalendarClock, 'flask': FlaskConical, 'hand-left': Hand, 'heart': Heart, 'help-buoy': LifeBuoy,
-  'hourglass': Hourglass, 'information-circle': Info, 'library': Library, 'medical': PillGlyph, 'medkit': Stethoscope,
-  'moon': Moon, 'notifications': Bell, 'partly-sunny': CloudSun, 'pen': PenLine, 'person': User,
-  'phone-portrait': Smartphone, 'pill': PillGlyph, 'play': Play, 'search': Search, 'server': Server,
+  'hourglass': Hourglass, 'information-circle': Info, 'library': Library, 'medkit': Stethoscope,
+  'moon': Moon, 'notifications': Bell, 'pen': PenLine, 'person': User,
+  'phone-portrait': Smartphone, 'pill': PillGlyph, 'search': Search, 'server': Server,
   'share-outline': Share, 'shield': Shield, 'shield-checkmark': ShieldCheck, 'square-outline': Square,
   'stats-chart': ChartColumn, 'stop-circle': Square, 'storefront': Store, 'sunny': Sun, 'time': Clock,
-  'time-outline': Clock, 'trash': Trash2, 'unknown': CircleHelp, 'warning': TriangleAlert,
+  'time-outline': Clock, 'trash': Trash2, 'unknown': CircleHelp,
 } as const;
 export type IconName = keyof typeof ICONS;
 

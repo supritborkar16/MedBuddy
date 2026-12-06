@@ -1,4 +1,4 @@
-"""MedBuddy data model. See CLAUDE.md "Core data model"."""
+"""MedBuddy data model: catalogue (product, ingredient), personal layer (medication, dose_log, journal), batch alerts."""
 from datetime import date, datetime
 
 from sqlalchemy import (
@@ -27,11 +27,6 @@ class DatasetVersion(Base):
     __table_args__ = (UniqueConstraint("source", "version"),)
 
 
-class DrugClass(Base):
-    __tablename__ = "drug_class"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(120), unique=True)
-    atc_code: Mapped[str | None] = mapped_column(String(10))
 
 
 class Ingredient(Base):
@@ -43,7 +38,6 @@ class Ingredient(Base):
     base_moiety_id: Mapped[int | None] = mapped_column(ForeignKey("ingredient.id"))
     system: Mapped[str] = mapped_column(Enum(*SYSTEMS, name="med_system"))
     aliases: Mapped[list["IngredientAlias"]] = relationship(cascade="all, delete-orphan")
-    classes: Mapped[list[DrugClass]] = relationship(secondary="ingredient_class")
 
     @property
     def base_id(self) -> int:
@@ -59,19 +53,8 @@ class IngredientAlias(Base):
     __table_args__ = (UniqueConstraint("ingredient_id", "alias"), Index("ix_alias_lower", text("lower(alias)")))
 
 
-class ExternalId(Base):
-    __tablename__ = "external_id"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    ingredient_id: Mapped[int] = mapped_column(ForeignKey("ingredient.id", ondelete="CASCADE"))
-    system: Mapped[str] = mapped_column(Enum("DDINTER", "RXNORM", "ATC", name="external_system"))
-    code: Mapped[str] = mapped_column(String(50))
-    __table_args__ = (UniqueConstraint("system", "code"),)
 
 
-class IngredientClass(Base):
-    __tablename__ = "ingredient_class"
-    ingredient_id: Mapped[int] = mapped_column(ForeignKey("ingredient.id", ondelete="CASCADE"), primary_key=True)
-    drug_class_id: Mapped[int] = mapped_column(ForeignKey("drug_class.id", ondelete="CASCADE"), primary_key=True)
 
 
 class Product(Base):

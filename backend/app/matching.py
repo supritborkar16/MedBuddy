@@ -20,8 +20,8 @@ def normalise(text: str) -> str:
     return " ".join(w for w in t.split() if w not in _NOISE)
 
 
-def _ingredient_ids(db: Session, n: str, fuzzy: bool, base: bool = True) -> dict[int, float]:
-    """Base-moiety ids (or, with base=False, the matched ingredient's own id) whose name or alias matches, scored."""
+def _ingredient_ids(db: Session, n: str, fuzzy: bool) -> dict[int, float]:
+    """Base-moiety ids whose name or alias matches, scored (a salt form counts as its base)."""
     names = (select(Ingredient.id.label("iid"), func.lower(Ingredient.canonical_name).label("name"))
              .union_all(select(IngredientAlias.ingredient_id, func.lower(IngredientAlias.alias))).subquery())
     if fuzzy:
@@ -32,8 +32,7 @@ def _ingredient_ids(db: Session, n: str, fuzzy: bool, base: bool = True) -> dict
     out: dict[int, float] = {}
     for iid, s in db.execute(q):
         ing = db.get(Ingredient, iid)
-        key = ing.base_id if base else ing.id
-        out[key] = max(out.get(key, 0), float(s))
+        out[ing.base_id] = max(out.get(ing.base_id, 0), float(s))
     return out
 
 
