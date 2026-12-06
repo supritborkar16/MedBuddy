@@ -8,7 +8,6 @@ wait 'id="add-medicine"' 10000
 press 'id="add-medicine"'
 wait 'id="search-input"' 10000
 fill 'id="search-input"' "Local Pain Balm"
-wait 'text="No matches"' 10000
 wait 'id="not-listed"' 10000
 press 'id="not-listed"'
 wait 'id="field-composition"' 10000

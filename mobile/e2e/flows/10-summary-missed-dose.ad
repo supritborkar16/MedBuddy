@@ -1,6 +1,39 @@
 context platform=android
-# Regression for issue #13: a missed dose must not read as "All doses logged for today". Read-only.
-# Needs one dose today whose time has passed without being logged.
+# Regression for issue #13: a missed dose must not read as "All doses logged for today".
+# Adds its own medicine with a 00:00 dose, which counts as missed from 02:00 (so this flow fails between 00:00 and 02:00).
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="next-dose"' 30000
+wait 'text="Pinned"' 30000
+wait 'label="Medicines"' 10000
+press 'label="Medicines"'
+wait 'id="add-medicine"' 10000
+press 'id="add-medicine"'
+wait 'id="search-input"' 10000
+fill 'id="search-input"' "Telma 40"
+wait 'id="result-Telma 40"' 10000
+press 'id="result-Telma 40"'
+wait 'id="confirm-ingredients"' 10000
+press 'id="confirm-ingredients"'
+wait 'id="add-time"' 10000
+press 'id="add-time"'
+# The wheel opens on 09; tapping an hour centres it, so step up two rows at a time to reach 00.
+wait 'id="time-picker-hour-07"' 5000
+press 'id="time-picker-hour-07"'
+wait 'id="time-picker-hour-05"' 5000
+press 'id="time-picker-hour-05"'
+wait 'id="time-picker-hour-03"' 5000
+press 'id="time-picker-hour-03"'
+wait 'id="time-picker-hour-01"' 5000
+press 'id="time-picker-hour-01"'
+wait 'id="time-picker-hour-00"' 5000
+press 'id="time-picker-hour-00"'
+wait 'id="time-picker-done"' 5000
+press 'id="time-picker-done"'
+wait 'id="time-00:00"' 5000
+scroll down --until 'id="add-and-check"'
+press 'id="add-and-check"'
+wait 'id="medication-screen"' 15000
+press 'id="nav-back"'
+wait 'label="Summary"' 10000
+press 'label="Summary"'
 wait 'text="1 dose missed today"' 10000
+close

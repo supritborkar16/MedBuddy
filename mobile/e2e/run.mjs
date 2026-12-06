@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const backend = join(here, '..', '..', 'backend');
-const python = join(backend, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+const python = process.env.PYTHON ?? join(backend, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const port = process.env.METRO_PORT ?? '8081';
 const appUrl = `exp://127.0.0.1:${port}?__expo_disable_fab=1&__expo_disable_onboarding=1`; // hide Expo Go's floating button
 const only = process.argv[2];
@@ -23,6 +23,7 @@ const tool = (cmd, args) => execFileSync(cmd, win ? args.map((a) => (/\s/.test(a
   { stdio: 'inherit', shell: win, env: { ...process.env, AD_VAR_APP_URL: appUrl } }); // URL via env: cmd would eat its '&'
 
 tool('adb', ['reverse', 'tcp:8000', 'tcp:8000']); // the app reaches the API at 127.0.0.1:8000 on the emulator
+tool('adb', ['reverse', `tcp:${port}`, `tcp:${port}`]); // and Metro at 127.0.0.1 (appUrl)
 let failed = 0;
 for (const f of flows) {
   console.log(`\n=== ${f}`);
