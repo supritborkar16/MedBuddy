@@ -86,11 +86,19 @@ What this machine needs:
 - agent-device types with its own invisible keyboard, so the soft keyboard never shows.
 - Expo Go 58 throws from `setNotificationChannelAsync`; reminders use the default channel there.
 
+## QA is done by OpenCode, not by you
+
+OpenCode (instructions in `AGENTS.md`) runs the emulator and files bugs as GitHub issues labelled `qa-found`. Your
+side: `gh issue list --label qa-found`, read the issue text (open its images only if the text isn't enough), fix it
+test-first on a branch, run pytest + tsc + lint, push, then comment the branch name and swap the label to
+`ready-for-qa`. Don't start the emulator yourself unless the user asks.
+
 ## Working rules
 
 - Small tested steps; run pytest, tsc and lint before saying something works.
-- Bugs reported with a screenshot: use the `test-driven-development` skill. Evidence (before/after screenshots) goes on
-  the GitHub issue (supritborkar16/MedBuddy, through the user's Chrome; `gh` is not installed), not into new doc files.
+- GitHub work goes through `gh` (`C:\Program Files\GitHub CLI\gh.exe`, repo supritborkar16/MedBuddy): one command per
+  action. **Never use the Chrome extension for GitHub.** No doc files for evidence; screenshots go on `qa-evidence`.
+- Keep steps few: batch actions, no wait/poll loops, and say what extra verification costs before doing it.
 - Don't commit, push, merge or close issues without the user's yes.
 
 ## History
@@ -102,7 +110,8 @@ What this machine needs:
 - 4 Dec 2026: interaction tracker upgrade (DDInter import, citations, "reviewed with my doctor", composition
   parser) and fixes #13, #14, #15 (PR #16). Same day: pivot to a tracker. Checker moved to MedInt, migration `0007`
   dropped its tables, Safety tab removed (three tabs: Summary, Medicines, Timeline), adding a medicine opens its
-  detail screen (PR #17, based on #16). Neither PR is merged yet.
+  detail screen (PR #17, based on #16).
+- 7 Dec 2026: PR #17 merged into `main` (includes #16). QA handed to OpenCode via GitHub issues (`AGENTS.md`).
 - 6 Dec 2026: CLAUDE.md rewritten; rules that code can check moved into `test_repo_rules.py`. Checker leftovers
   removed: migration `0008` drops `drug_class`, `ingredient_class`, `external_id`; seed has no drug classes; DDInter
   mapping, the Safety tab's shield icon and unused icons deleted.
