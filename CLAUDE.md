@@ -34,8 +34,13 @@ Next, in order (ask before starting each one):
   release forms, routes or products because the names look alike.
 - A batch alert must come from a stored, sourced record (source, record ID, dataset version). An LLM never decides an
   alert exists. Synthetic data only, no real patient data.
-- UI follows the approved "Paper & Glass" design system in `design/medbuddy-style.md` (no blue; red/amber/green/gray
-  carry meaning only). Change app code for design only when asked.
+- UI follows the approved "crimson dark" design system in `design/redesign/` (8 Dec 2026; Paper & Glass is retired):
+  `app.html` is the spec and mockup board, `screens.html` the screens as live HTML, `mb-app*.css` the tokens. Warm
+  near-black with a soft glow (flat in Settings), crimson only where you act, amber for running out or late, mint for
+  taken; crimson-capsule nav bar with three tabs (Home, Medicines, Timeline) and no plus button; dose tokens are the
+  form's glyph on a colour the user picks, with the time always written beside it. Edit `*.src.html`/`screens.html`,
+  then `node build.mjs`; `index.html` (the showcase site) also needs the taste skill's `assets/` copied in (ignored).
+  Change app code for design only when asked.
 
 Checked by `backend/tests/test_repo_rules.py` (so not repeated here): no "safe"/"safety" wording, no checker code, the
 three batch outcomes match between API and app, every interactive element has a `testID`, `.ad` flows wait before

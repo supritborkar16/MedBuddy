@@ -1,0 +1,79 @@
+/* MedBuddy app v3/v4: calmer. Loads after mb-app.css and mb-app2.css and overrides them. */
+
+/* brighter secondary text, so labels and times read in low light */
+.mb { --a-mute: #c4b2ab; --a-faint: #a8958e; }
+
+/* the screen: a soft, wide warmth at the top by default (never a beam); .mb-flat turns it off */
+.mb-screen { background: radial-gradient(150% 55% at 50% -25%, rgba(130, 26, 38, .30), transparent 70%), var(--a-bg); }
+.mb-flat .mb-screen { background: var(--a-bg); }
+
+/* quieter cards: no lit top edge, a fainter fill */
+.mb-card { background: rgba(255, 236, 228, .04); box-shadow: none; }
+.mb-next { background: rgba(255, 236, 228, .05); }
+.mb-notice { background: rgba(150, 26, 40, .18); border-color: rgba(255, 120, 120, .14); box-shadow: none; padding: .75em 1em; }
+.mb-notice p { font-size: .85em; }
+.mb-scroll { gap: 1.4em; padding-top: 3.6em; }
+
+/* the token: the form's glyph on its colour, nothing else */
+.mb-tok svg { width: 62%; height: 62%; }
+.mb-tok .g { stroke-width: 1.7; }
+
+/* plain rows: time, token, name, state */
+.mb-rows { display: flex; flex-direction: column; }
+.mb-rows > div { display: flex; align-items: center; gap: .8em; padding: .75em 0; border-top: 1px solid var(--a-line); }
+.mb-rows > div:first-child { border-top: 0; }
+.mb-rows .t { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .85em; color: var(--a-mute); width: 3.2em; flex: none; }
+.mb-rows .n { flex: 1; min-width: 0; font-size: .95em; }
+.mb-rows .s { font-size: .8em; color: var(--a-mute); }
+.mb-rows .ok { color: var(--a-ok); }
+.mb-sec { font-size: .8em; color: var(--a-mute); margin-bottom: -.6em; }
+
+/* Home's switch between the next dose and today's dial */
+.mb-switch { display: inline-flex; padding: .2em; border-radius: 99px; background: rgba(255,236,228,.06); font-size: .72em; }
+.mb-switch span { padding: .35em .8em; border-radius: 99px; color: var(--a-mute); }
+.mb-switch .is-on { background: rgba(255,236,228,.12); color: var(--a-ink); font-weight: 500; }
+.mb-dial--6 .mb-dial__seg { stroke-width: 12; stroke-linecap: butt; }
+.mb-dial--6 svg { width: 13.5em; }
+
+/* a quiet one-line confirmation over the nav bar, with Undo */
+.mb-toast { position: absolute; left: 1.4em; right: 1.4em; bottom: 7em; z-index: 6; display: flex; align-items: center; gap: .7em; padding: .8em 1em; border-radius: 1.2em;
+  background: rgba(36, 24, 24, .96); border: 1px solid var(--a-hi); box-shadow: 0 16px 30px -12px rgba(0,0,0,.9); font-size: .88em; }
+.mb-toast i { width: 1.6em; height: 1.6em; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: rgba(143,209,164,.16); color: var(--a-ok); flex: none; }
+.mb-toast b { color: var(--a-red2); font-weight: 500; }
+
+/* sheet actions: big rows you can hit with a thumb */
+.mb-acts { display: flex; flex-direction: column; gap: .55em; }
+.mb-act { display: flex; align-items: center; gap: .8em; padding: .95em 1em; border-radius: 1.1em; background: rgba(255,236,228,.05); border: 1px solid var(--a-line); font-size: .92em; }
+.mb-act small { margin-left: auto; color: var(--a-mute); font-size: .85em; }
+.mb-act--main { background: linear-gradient(180deg, #b52836, #8e1823); border-color: rgba(255,140,140,.3); color: #fff; font-weight: 500; justify-content: center; }
+
+/* empty state */
+.mb-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .9em; padding: 0 1em; }
+.mb-empty .mb-tok { width: 4.6em; height: 4.6em; border-radius: 1.5em; }
+
+/* settings rows */
+.mb-set { display: flex; flex-direction: column; }
+.mb-set > div { display: flex; align-items: center; gap: .8em; padding: .85em 0; border-top: 1px solid var(--a-line); font-size: .92em; }
+.mb-set > div:first-child { border-top: 0; }
+.mb-set small { margin-left: auto; color: var(--a-mute); }
+.mb-tog { width: 2.6em; height: 1.5em; border-radius: 1em; background: var(--a-red); position: relative; margin-left: auto; flex: none; }
+.mb-tog::after { content: ""; position: absolute; right: .15em; top: .15em; width: 1.2em; height: 1.2em; border-radius: 50%; background: #fff; }
+
+/* lock screen */
+.mb-lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 4.4em 1em 0;
+  background: radial-gradient(120% 70% at 50% 110%, #3a0f16, transparent 60%), #07090c; }
+.mb-lock__date { font-size: .95em; color: rgba(255,255,255,.75); }
+.mb-lock__time { font-size: 5.4em; font-weight: 500; letter-spacing: -.05em; line-height: 1; margin-top: .05em; }
+.mb-notif { width: 100%; margin-top: auto; margin-bottom: 7em; padding: 1em; border-radius: 1.4em; background: rgba(40, 30, 30, .78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.mb-notif__app { display: flex; align-items: center; gap: .5em; font-size: .75em; color: var(--a-mute); }
+.mb-notif__app i { width: 1.6em; height: 1.6em; border-radius: .45em; background: #c8303f; color: #fff; font-style: normal; font-weight: 600; display: grid; place-items: center; font-size: .9em; }
+
+/* share preview */
+.mb-paper { padding: 1.1em; border-radius: 1em; background: #f6ece7; color: #1a1111; font-size: .82em; line-height: 1.45; }
+.mb-paper b { font-weight: 600; }
+.mb-paper p + p { margin-top: .5em; }
+
+/* the whole Home page, scrolled out to its full length */
+.mb-long .mb-phone { aspect-ratio: auto; }
+.mb-long .mb-screen { height: auto; }
+.mb-long .mb-scroll { position: relative; inset: auto; }

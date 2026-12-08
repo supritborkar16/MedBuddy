@@ -1,0 +1,80 @@
+/* MedBuddy app v2: dose tokens, the nav bar's four looks, Home's time-first parts, the heat map, expiry */
+
+/* dose token: MedBuddy's own medicine mark. The glyph is the form (tablet, capsule, syrup, drops, injection, churna);
+   the ring is the day as a clock: top-right morning, bottom-right afternoon, bottom-left evening, top-left night.
+   A lit quarter is a time you take it. The colour is the one the person picks for that medicine. */
+.mb-tok { --t: var(--a-red); width: 2.8em; height: 2.8em; flex: none; border-radius: 1em; display: grid; place-items: center;
+  background: color-mix(in oklab, var(--t) 14%, transparent); border: 1px solid color-mix(in oklab, var(--t) 30%, transparent); }
+.mb-tok svg { width: 88%; height: 88%; overflow: visible; }
+.mb-tok use { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mb-tok .q { stroke: rgba(255,236,228,.13); stroke-width: 2.6; }
+.mb-tok .q.on { stroke: var(--t); filter: drop-shadow(0 0 2px var(--t)); }
+.mb-tok .g { stroke: var(--t); stroke-width: 1.9; }
+.mb-tok--lg { width: 5.6em; height: 5.6em; border-radius: 1.7em; }
+.mb-tok--sm { width: 2.2em; height: 2.2em; border-radius: .8em; }
+.mb-tok--need .q { stroke-dasharray: 2 3; }
+
+/* nav bar: three tabs, four looks */
+.mb-nav { position: absolute; left: 1.1em; right: 1.1em; bottom: 1.6em; height: 4.2em; display: flex; align-items: center; z-index: 5; }
+.mb-navi { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25em; height: 100%; color: var(--a-mute); font-size: .7em; position: relative; }
+.mb-navi svg { width: 1.9em; height: 1.9em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mb-navi b { font-weight: 500; }
+.mb-navi.is-on { color: var(--a-ink); }
+/* A: glass pill, every label shown, the lit icon with a glowing dot under it */
+.mb-nav--labels { border-radius: 99px; background: rgba(40,26,26,.72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--a-hi); box-shadow: 0 12px 30px -10px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,236,228,.12); }
+.mb-nav--labels .is-on svg { stroke: var(--a-red2); filter: drop-shadow(0 0 5px rgba(255,90,100,.6)); }
+.mb-nav--labels .is-on::after { content: ""; position: absolute; bottom: .45em; width: .4em; height: .4em; border-radius: 50%; background: var(--a-red2); box-shadow: 0 0 6px var(--a-red2); }
+/* B: icons in a small pill, the active one in a lit glass bubble with its label beside it */
+.mb-nav--bubble { left: 3em; right: 3em; padding: .4em; border-radius: 99px; gap: .3em; background: rgba(30,20,20,.8); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--a-hi); }
+.mb-nav--bubble .mb-navi { flex-direction: row; gap: .45em; font-size: .8em; border-radius: 99px; }
+.mb-nav--bubble .mb-navi b { display: none; }
+.mb-nav--bubble .is-on { flex: 2; background: linear-gradient(180deg, rgba(255,236,228,.15), rgba(255,236,228,.05)); box-shadow: inset 0 1px 0 rgba(255,236,228,.2), 0 0 0 1px var(--a-line); }
+.mb-nav--bubble .is-on svg { stroke: var(--a-red2); }
+.mb-nav--bubble .is-on b { display: inline; }
+/* C: the active tab grows into a solid crimson capsule */
+.mb-nav--crimson { padding: .45em; border-radius: 99px; gap: .3em; background: rgba(30,20,20,.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--a-hi); box-shadow: 0 14px 30px -12px rgba(0,0,0,.9); }
+.mb-nav--crimson .mb-navi { flex-direction: row; gap: .45em; font-size: .82em; border-radius: 99px; }
+.mb-nav--crimson .mb-navi b { display: none; }
+.mb-nav--crimson .is-on { flex: 2; color: #fff; background: linear-gradient(180deg, #d23d4c, #9a1c29); box-shadow: 0 8px 20px -8px var(--a-glow), inset 0 1px 0 rgba(255,255,255,.28); }
+.mb-nav--crimson .is-on b { display: inline; }
+/* D: docked to the edge, a glowing line over the active tab */
+.mb-nav--dock { left: 0; right: 0; bottom: 0; height: 5.6em; padding-bottom: 1.3em; background: rgba(18,11,11,.94); border-top: 1px solid var(--a-line); }
+.mb-nav--dock .is-on::before { content: ""; position: absolute; top: -1px; width: 2.6em; height: 2px; border-radius: 2px; background: var(--a-red2); box-shadow: 0 0 12px 2px rgba(255,90,100,.7); }
+.mb-nav--dock .is-on::after { content: ""; position: absolute; inset: 0 18% auto; height: 80%; background: radial-gradient(50% 60% at 50% 0%, rgba(214,58,74,.32), transparent); pointer-events: none; }
+.mb-nav--dock .is-on svg { stroke: var(--a-red2); }
+
+/* Home: the next dose, set as a time */
+.mb-next { padding: 1.1em; background: radial-gradient(90% 120% at 100% 0%, rgba(214,58,74,.32), transparent 60%), linear-gradient(180deg, rgba(255,236,228,.06), rgba(255,236,228,.02)); }
+.mb-next__time { font-size: 3.4em; font-weight: 500; letter-spacing: -.05em; line-height: 1; }
+.mb-next__in { color: var(--a-red2); font-weight: 500; font-size: .9em; }
+/* the day strip: today from 06:00 to midnight, every dose a dot, a line at now */
+.mb-day { position: relative; height: 3.4em; margin-top: 1.2em; }
+.mb-day__track { position: absolute; left: 0; right: 0; top: .9em; height: .35em; border-radius: 1em; background: rgba(255,236,228,.08); }
+.mb-day__done { position: absolute; left: 0; top: .9em; height: .35em; border-radius: 1em; background: linear-gradient(90deg, #7d1622, var(--a-red)); }
+.mb-day__dot { position: absolute; top: .65em; width: .85em; height: .85em; margin-left: -.42em; border-radius: 50%; background: var(--a-bg); border: 2px solid var(--a-red2); }
+.mb-day__dot.is-done { background: var(--a-red2); box-shadow: 0 0 8px var(--a-red2); }
+.mb-day__now { position: absolute; top: 0; height: 2em; width: 2px; margin-left: -1px; background: var(--a-ink); border-radius: 2px; }
+.mb-day__now span { position: absolute; top: -1.45em; left: 50%; transform: translateX(-50%); font-size: .66em; font-weight: 500; white-space: nowrap; }
+.mb-day__h { position: absolute; top: 2.3em; font-size: .66em; color: var(--a-faint); transform: translateX(-50%); }
+.mb-tcard { padding: .8em; display: flex; flex-direction: column; gap: .5em; }
+.mb-tcard__time { font-size: 1.6em; font-weight: 500; letter-spacing: -.04em; line-height: 1; }
+
+/* Timeline: doses as a heat map, a week a column */
+.mb-heat { display: grid; grid-template-columns: 1.3em repeat(15, minmax(0, 1fr)); gap: .22em; margin-top: .5em; }
+.mb-heat i { aspect-ratio: 1; border-radius: .22em; background: rgba(255,236,228,.06); }
+.mb-heat .l1 { background: #3d1519; } .mb-heat .l2 { background: #6e1b25; } .mb-heat .l3 { background: #a8283a; }
+.mb-heat .l4 { background: #e04655; box-shadow: 0 0 6px rgba(224,70,85,.45); }
+.mb-heat .fu { background: none; box-shadow: inset 0 0 0 1px rgba(255,236,228,.08); }
+.mb-heat .is-sel { outline: 1.5px solid var(--a-ink); outline-offset: 1px; }
+.mb-heat b { font-size: .58em; color: var(--a-faint); font-weight: 400; align-self: center; }
+.mb-heat__m { display: grid; grid-template-columns: 1.3em repeat(15, minmax(0, 1fr)); font-size: .62em; color: var(--a-faint); margin-top: .6em; }
+.mb-legend { display: flex; align-items: center; gap: .25em; font-size: .66em; color: var(--a-mute); }
+.mb-legend i { width: .9em; height: .9em; border-radius: .2em; display: inline-block; }
+.mb-tip { margin-top: .7em; padding: .6em .75em; border-radius: .8em; background: rgba(255,236,228,.06); font-size: .78em; display: flex; gap: .6em; align-items: center; }
+
+/* Expiry */
+.mb-bar { height: .3em; border-radius: 1em; background: rgba(255,236,228,.08); overflow: hidden; margin-top: .45em; }
+.mb-bar i { display: block; height: 100%; border-radius: 1em; background: var(--a-ok); }
+.mb-bar--amber i { background: var(--a-amber); }
+.mb-bar--red i { background: var(--a-red2); }
+.mb-big { font-size: 2.6em; font-weight: 500; letter-spacing: -.05em; line-height: 1; }
