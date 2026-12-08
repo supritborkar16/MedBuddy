@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { BatchCheckCard } from '@/components/BatchCheck';
 import { useConfirm } from '@/components/Confirm';
 import { MedForm, MedFormValue, expiryForForm, toInput, validate } from '@/components/MedForm';
-import { Button, Card, GroupLabel, Notice, Pill, Row, Screen, T, useLoad } from '@/components/ui';
+import { Button, Card, GroupLabel, Icon, MedToken, Notice, Pill, Row, Screen, T, useLoad } from '@/components/ui';
 import { Medication, api } from '@/lib/api';
 import { syncReminders } from '@/lib/reminders';
-import { amount, cap, fmtDate, space, useColors } from '@/lib/theme';
+import { useSettings } from '@/lib/settings';
+import { MED_COLORS, amount, cap, fmtDate, medColor, space, useColors } from '@/lib/theme';
 
 export default function MedicationDetail() {
   const c = useColors();
@@ -67,11 +68,20 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
   }
 
   return (
-    <Screen testID="medication-screen" back="Medicines" title={m.product.brand_name}>
-      <T v="callout" color={c.fg2}>
+    <Screen testID="medication-screen" back="Medicines">
+      <View style={st.head}>
+        <MedToken id={m.id} form={m.product.dosage_form} size={84} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <T v="title" accessibilityRole="header">{m.product.brand_name}</T>
+          <T v="footnote" color={c.fg2}>{[m.product.strength_text, m.product.dosage_form].filter(Boolean).join(' · ')}</T>
+          {m.product.verification_status === 'UNVERIFIED' ? <Pill text="Unverified · waiting for review" /> : null}
+        </View>
+      </View>
+      <T v="footnote" color={c.fg2}>
         {active ? `Since ${fmtDate(m.start_date)}` : `${fmtDate(m.start_date)} – ${m.end_date ? fmtDate(m.end_date) : ''}`}
       </T>
-      {m.product.verification_status === 'UNVERIFIED' ? <Pill text="Unverified · waiting for review" color={c.gray} soft={c.graySoft} /> : null}
+      {/* An alert comes first; "no alert" sits lower, with the rest of the facts. */}
+      {m.batch_check.status === 'ALERT_FOUND' ? <BatchCheckCard b={m.batch_check} /> : null}
 
       <GroupLabel>Contains</GroupLabel>
       <Card style={{ paddingVertical: 0 }}>
@@ -82,8 +92,10 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
           ))}
       </Card>
 
-      <GroupLabel>Batch check</GroupLabel>
-      <BatchCheckCard b={m.batch_check} />
+      {m.batch_check.status !== 'ALERT_FOUND' ? <><GroupLabel>Batch check</GroupLabel><BatchCheckCard b={m.batch_check} /></> : null}
+
+      <GroupLabel>Colour</GroupLabel>
+      <ColorPicker id={m.id} />
 
       {active ? (
         <>
@@ -103,3 +115,31 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
     </Screen>
   );
 }
+
+/** The token colour for this medicine, kept on this phone (Settings → medColors). */
+function ColorPicker({ id }: { id: number }) {
+  const c = useColors();
+  const { settings, update } = useSettings();
+  const now = medColor(id, settings.medColors);
+  return (
+    <View style={st.swatches} accessibilityRole="radiogroup" accessibilityLabel="Medicine colour">
+      {MED_COLORS.map((col) => {
+        const on = col === now;
+        return (
+          <Pressable key={col} testID={`med-color-${col.slice(1)}`} accessibilityRole="radio" accessibilityState={{ checked: on }}
+            accessibilityLabel={`Colour ${col}`} hitSlop={4} onPress={() => update({ medColors: { ...settings.medColors, [id]: col } })}
+            style={[st.swatch, { backgroundColor: `${col}33`, borderColor: on ? c.fg : `${col}66` }]}>
+            <View style={[st.swatchDot, { backgroundColor: col }]}>{on ? <Icon name="check" size={12} color={c.bg} strokeWidth={3} /> : null}</View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  swatch: { width: 36, height: 36, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  swatchDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+});

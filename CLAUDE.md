@@ -35,12 +35,13 @@ Next, in order (ask before starting each one):
 - A batch alert must come from a stored, sourced record (source, record ID, dataset version). An LLM never decides an
   alert exists. Synthetic data only, no real patient data.
 - UI follows the approved "crimson dark" design system in `design/redesign/` (8 Dec 2026; Paper & Glass is retired):
-  `app.html` is the spec and mockup board, `screens.html` the screens as live HTML, `mb-app*.css` the tokens. Warm
+  `app.html` is the spec and mockup board, `mb-app*.css` the tokens, `index.html` the showcase site (`assets/` is its
+  runtime). Open the pages through a local server (`npx serve design/redesign`), not `file://`. Warm
   near-black with a soft glow (flat in Settings), crimson only where you act, amber for running out or late, mint for
   taken; crimson-capsule nav bar with three tabs (Home, Medicines, Timeline) and no plus button; dose tokens are the
-  form's glyph on a colour the user picks, with the time always written beside it. Edit `*.src.html`/`screens.html`,
-  then `node build.mjs`; `index.html` (the showcase site) also needs the taste skill's `assets/` copied in (ignored).
-  Change app code for design only when asked.
+  form's glyph on a colour the user picks, with the time always written beside it.
+  The app is built on it (8 Dec 2026): tokens and fonts in `lib/theme.ts`, parts in `components/ui.tsx`
+  (`Token`/`MedToken` dose tokens, `Segmented`, `Pill` tones), nav bar `components/TabBar.tsx`. Dark only.
 
 Checked by `backend/tests/test_repo_rules.py` (so not repeated here): no "safe"/"safety" wording, no checker code, the
 three batch outcomes match between API and app, every interactive element has a `testID`, `.ad` flows wait before
@@ -65,6 +66,23 @@ cd backend && python -m venv .venv && .venv\Scripts\pip install -r requirements.
 cd mobile && npm install && npx expo start             # then: npx tsc --noEmit ; npx expo lint
 npm run e2e                                            # API must run with DATABASE_URL=...medbuddy_test
 ```
+
+## Dose alarms need the dev build (8 Dec 2026)
+
+Reminders ring like a clock alarm (alarm volume, looping until answered, full-screen over the lock screen) through the
+local native module `mobile/modules/medbuddy-alarm` (AlarmManager `setAlarmClock` + insistent full-screen notification
+opening `medbuddy://alarm` → `src/app/alarm.tsx`). Expo Go can't load it and falls back to one expo-notifications chime.
+Build the dev app (`com.medbuddy.app`) from a copy at `C:\mb`, because the spaced, long path breaks the NDK/CMake build:
+```
+robocopy mobile C:\mb /MIR /XD node_modules .expo artifacts C:\mb\android   # then: cd C:\mb && npm ci
+# once: New-Item -ItemType Junction C:\AndroidSdk -Target $env:LOCALAPPDATA\Android\Sdk  (SDK path without a space)
+$env:ANDROID_HOME="C:\AndroidSdk"; $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+$env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:\tmp\jdk"; cd C:\mb; npx expo prebuild -p android   # sdk.dir=C\:\AndroidSdk
+cd android; .\gradlew app:assembleDebug -PreactNativeArchitectures=x86_64     # ~15 min first time, then ~2 min
+```
+Install `C:\mb\android\app\build\outputs\apk\debug\app-debug.apk` with agent-device `install`; it loads JS from
+Metro in the normal `mobile` folder (entry `mobile/index.js`), so rebuild only when native code changes. Don't use
+`subst` (autolinking resolves real paths) and don't test alarms after agent-device `close` (a force-stop cancels them).
 
 ## Device testing: agent-device only
 
@@ -116,6 +134,11 @@ test-first on a branch, run pytest + tsc + lint, push, then comment the branch n
   parser) and fixes #13, #14, #15 (PR #16). Same day: pivot to a tracker. Checker moved to MedInt, migration `0007`
   dropped its tables, Safety tab removed (three tabs: Summary, Medicines, Timeline), adding a medicine opens its
   detail screen (PR #17, based on #16).
+- 8 Dec 2026: dose alarms (native module + dev build); search-to-add on Medicines; saving returns Home;
+  composition folds after confirming; progress card above the missed-dose card.
+- 8 Dec 2026: crimson dark redesign of the whole app (PR #19 spec): Home (next dose time / Today dial, dose sheet,
+  missed-dose card), Medicines (search, Current / Past / Expiry), Timeline (crimson heat map, changes and visits),
+  per-medicine colours, Settings Look (glow / flat). Avatar, name, light mode and time-move on Home removed.
 - 7 Dec 2026: PR #17 merged into `main` (includes #16). QA handed to OpenCode via GitHub issues (`AGENTS.md`).
 - 6 Dec 2026: CLAUDE.md rewritten; rules that code can check moved into `test_repo_rules.py`. Checker leftovers
   removed: migration `0008` drops `drug_class`, `ingredient_class`, `external_id`; seed has no drug classes; DDInter

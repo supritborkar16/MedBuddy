@@ -39,7 +39,7 @@ export default function Unlisted() {
   );
 
   return (
-    <Screen testID="unlisted-screen" back="Search" title="Not Listed">
+    <Screen testID="unlisted-screen" back="Search" title="Not listed">
       <Notice text="Type exactly what is printed on the pack. MedBuddy never guesses ingredients: this entry is saved as unverified and goes to a review queue." />
       <Field label="Name on the pack" value={brand} onChangeText={setBrand} testID="field-brand" maxLength={200} />
       <Field label="Composition (from the pack)" value={composition} onChangeText={setComposition} testID="field-composition"

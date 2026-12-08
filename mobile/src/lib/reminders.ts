@@ -22,6 +22,13 @@ function loadNotifications(): typeof NotificationsModule | null {
 
 const Notifications = loadNotifications();
 
+/** The native alarm (modules/medbuddy-alarm): only in the dev build, absent in Expo Go. */
+type AlarmModule = {
+  setAlarms(json: string): void; snooze(json: string, minutes: number): void; stop(): void;
+  setShowWhenLocked(on: boolean): void; canFullScreen(): boolean; openFullScreenSettings(): void;
+};
+export const alarmModule = Platform.OS === 'android' ? requireOptionalNativeModule<AlarmModule>('MedbuddyAlarm') : null;
+
 Notifications?.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
@@ -43,8 +50,10 @@ async function ensureChannel(Notifications: typeof NotificationsModule): Promise
 export async function syncReminders(): Promise<boolean> {
   if (!Notifications) return false;
   try {
-    if (!(await loadSettings()).reminders) { // turned off in Settings: clear, and don't ask for permission
+    const settings = await loadSettings();
+    if (!settings.reminders) { // turned off in Settings: clear, and don't ask for permission
       await Notifications.cancelAllScheduledNotificationsAsync();
+      alarmModule?.setAlarms('[]');
       return false;
     }
     const channelId = await ensureChannel(Notifications);
@@ -54,6 +63,16 @@ export async function syncReminders(): Promise<boolean> {
     // Fetch before clearing: when the server was unreachable, clearing first wiped every alarm and none came back.
     const meds = await api.medications('active');
     await Notifications.cancelAllScheduledNotificationsAsync();
+    if (alarmModule && settings.alarm) {
+      // Unique per medicine and time, so a re-sync replaces each alarm instead of stacking a second one.
+      alarmModule.setAlarms(JSON.stringify(meds.flatMap((m) => m.times.map((t) => {
+        const [hour, minute] = t.split(':').map(Number);
+        return { id: m.id * 10000 + hour * 100 + minute, hour, minute, title: m.product.brand_name, body: m.dose_text ?? '', medicationId: m.id,
+          form: m.product.dosage_form };
+      }))));
+      return true;
+    }
+    alarmModule?.setAlarms('[]');
     for (const m of meds) {
       for (const t of m.times) {
         const [hour, minute] = t.split(':').map(Number);

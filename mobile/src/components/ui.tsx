@@ -1,44 +1,36 @@
 import { router, useFocusEffect } from 'expo-router';
-import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  AlarmClock, Archive, Bell, Calendar, CalendarClock, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
-  CircleAlert, CircleHelp, Clock, FileText, FlaskConical, Hand, Heart,
-  Hourglass, Info, Library, LifeBuoy, Moon, Package, PenLine, Pill as PillGlyph, Plus, Search, Server,
-  Share, Shield, ShieldAlert, ShieldCheck, Smartphone, Square, SquareCheck, Stethoscope, Store, Sun, Trash2, User, X,
+  AlarmClock, Archive, Bell, CalendarClock, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleStop,
+  Clock, FileText, FlaskConical, Hand, Hourglass, Info, Library, Plus, Search, Server, Settings as Gear, Share,
+  ShieldAlert, Sparkles, Stethoscope, Store, Trash2, X,
 } from 'lucide-react-native';
-import { ComponentRef, ReactNode, useCallback, useRef, useState } from 'react';
+import { ReactNode, useCallback, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
   TextInputProps, TextProps, View, ViewStyle,
 } from 'react-native';
-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, Ellipse, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { useGlass } from '@/components/GlassTabBar';
-import { initials, useSettings } from '@/lib/settings';
-import { darken, elevation, lighten, radius, space, type, useColors } from '@/lib/theme';
+import { useTabInset } from '@/components/TabBar';
+import { useSettings } from '@/lib/settings';
+import { CRIMSON, medColor, radius, space, type, useColors } from '@/lib/theme';
 
-/** Every icon in the app (Lucide line art, design/medbuddy-style.md "Icons"). Add new ones here, nowhere else. */
+/** Every icon in the app (Lucide line art). Add new ones here, nowhere else. */
 const ICONS = {
-  'add': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive,
-  'batch-alert': ShieldAlert, 'calendar': CalendarDays, 'calendar-outline': Calendar, 'checkbox': SquareCheck,
-  'checkmark': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight,
-  'close': X, 'cube': Package, 'document-text': FileText,
-  'expiry': CalendarClock, 'flask': FlaskConical, 'hand-left': Hand, 'heart': Heart, 'help-buoy': LifeBuoy,
-  'hourglass': Hourglass, 'information-circle': Info, 'library': Library, 'medkit': Stethoscope,
-  'moon': Moon, 'notifications': Bell, 'pen': PenLine, 'person': User,
-  'phone-portrait': Smartphone, 'pill': PillGlyph, 'search': Search, 'server': Server,
-  'share-outline': Share, 'shield': Shield, 'shield-checkmark': ShieldCheck, 'square-outline': Square,
-  'stats-chart': ChartColumn, 'stop-circle': Square, 'storefront': Store, 'sunny': Sun, 'time': Clock,
-  'time-outline': Clock, 'trash': Trash2, 'unknown': CircleHelp,
+  'add': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive, 'batch-alert': ShieldAlert,
+  'calendar': CalendarDays, 'check': Check, 'chevron-back': ChevronLeft, 'chevron-down': ChevronDown, 'chevron-forward': ChevronRight, 'chevron-up': ChevronUp,
+  'close': X, 'document-text': FileText, 'expiry': CalendarClock, 'flask': FlaskConical, 'hand': Hand,
+  'hourglass': Hourglass, 'info': Info, 'library': Library, 'medkit': Stethoscope, 'notifications': Bell,
+  'search': Search, 'server': Server, 'settings': Gear, 'share': Share, 'sparkles': Sparkles, 'stop': CircleStop,
+  'storefront': Store, 'time': Clock, 'trash': Trash2,
 } as const;
 export type IconName = keyof typeof ICONS;
 
-/** Inline line glyph: stroke 1.75 (2 at 16 px). */
 export function Icon({ name, size = 20, color, strokeWidth }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const G = ICONS[name];
-  return <G size={size} color={color} strokeWidth={strokeWidth ?? (size <= 16 ? 2 : 1.75)} />;
+  return <G size={size} color={color} strokeWidth={strokeWidth ?? 1.75} />;
 }
 
 /** Text in the type scale, so sizes never drift. */
@@ -47,25 +39,50 @@ export function T({ v = 'body', color, style, ...p }: TextProps & { v?: keyof ty
   return <Text {...p} style={[type[v], { color: color ?? c.fg }, style]} />;
 }
 
-/** Glossy badge: the tab icons' material scaled down (gradient tile, top shine, white glyph). Pass a #RRGGBB colour;
- * '#FFFFFF' gives the white capsule badge with an ink glyph. */
-export function Badge({ icon, color, size = 36, round }: { icon: IconName; color: string; size?: number; round?: boolean }) {
-  const white = color.toUpperCase() === '#FFFFFF';
-  const r = round ? size / 2 : radius.badge;
+// ---------- dose token: the form's glyph on the colour picked for that medicine ----------
+
+const GLYPH = {
+  tablet: <><Ellipse cx="20" cy="18.5" rx="8" ry="4.6" /><Path d="M12 18.5v2.6c0 2.5 3.6 4.6 8 4.6s8-2.1 8-4.6v-2.6" /></>,
+  capsule: <G transform="rotate(-35 20 20)"><Rect x="11" y="15.5" width="18" height="9" rx="4.5" /></G>,
+  syrup: <><Path d="M17.5 11h5v3l2.5 2.5V27a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2V16.5l2.5-2.5z" /><Path d="M15 21h10" /></>,
+  drops: <Path d="M20 11.5c3.4 4.3 5.8 7.3 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-10.2z" />,
+  injection: <G transform="rotate(-45 20 20)"><Rect x="14" y="17" width="11" height="6" rx="1.2" />
+    <Path d="M25 20h3.5M28.5 16.5v7M14 20H9M17.5 17v2.4M20.5 17v2.4" /></G>,
+  churna: <><Path d="M14 16h12v10.5a2.5 2.5 0 0 1-2.5 2.5h-7a2.5 2.5 0 0 1-2.5-2.5zM13 12h14v4H13z" /><Path d="M17 21.5h6" /></>,
+};
+export type Form = keyof typeof GLYPH;
+
+/** Product dosage form → glyph. Anything else (gel, cream, kit…) draws as a tablet. */
+export function formOf(dosageForm: string | null | undefined): Form {
+  const f = (dosageForm ?? '').toLowerCase();
+  if (/capsule/.test(f)) return 'capsule';
+  if (/syrup|suspension|solution|liquid|tonic/.test(f)) return 'syrup';
+  if (/drop/.test(f)) return 'drops';
+  if (/inject|vial|ampoule/.test(f)) return 'injection';
+  if (/churna|powder|granule|sachet/.test(f)) return 'churna';
+  return 'tablet';
+}
+
+export function Token({ form, color, size = 44 }: { form: Form; color: string; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: r,
-      boxShadow: `0 3px 8px -3px ${white ? 'rgba(42,29,24,0.35)' : `${color}B3`}` }}>
-      <LinearGradient colors={white ? ['#FFFFFF', '#F1EEEA', '#CFC9C2'] : [lighten(color, 0.45), color, darken(color, 0.28)]}
-        locations={[0, 0.52, 1]} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: r }]} />
-      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
-        style={{ position: 'absolute', left: size * 0.12, right: size * 0.12, top: size * 0.05, height: size * 0.42, borderRadius: size }} />
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Icon name={icon} size={Math.round(size * 0.5)} color={white ? '#1F1A17' : '#FFFFFF'} strokeWidth={2.1} />
-      </View>
+    <View style={{ width: size, height: size, borderRadius: size * 0.36, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: `${color}24`, borderWidth: 1, borderColor: `${color}4D` }}>
+      <Svg width={size * 0.62} height={size * 0.62} viewBox="8 8 24 24" fill="none" stroke={color} strokeWidth={1.7}
+        strokeLinecap="round" strokeLinejoin="round">
+        {GLYPH[form]}
+        {form === 'capsule' ? <Path d="M20 15.5h4.5a4.5 4.5 0 0 1 0 9H20z" fill={color} fillOpacity={0.55} transform="rotate(-35 20 20)" /> : null}
+      </Svg>
     </View>
   );
 }
+
+/** A medicine's token, in the colour picked for it. */
+export function MedToken({ id, form, size }: { id: number; form: string | null | undefined; size?: number }) {
+  const { settings } = useSettings();
+  return <Token form={formOf(form)} color={medColor(id, settings.medColors)} size={size} />;
+}
+
+// ---------- data loading ----------
 
 /** Load data when the screen gains focus; pull-to-refresh reloads. */
 export function useLoad<T>(fn: () => Promise<T>) {
@@ -87,68 +104,80 @@ export function useLoad<T>(fn: () => Promise<T>) {
   return { data, error, loading, reload, setData };
 }
 
-/** Every screen: own nav row ("‹ Back" + optional right action), large title, scrolling body.
- * KeyboardAvoidingView shrinks the scroll area above the keyboard, so every field can be scrolled into view
- * (Android draws edge-to-edge and no longer resizes the window for the keyboard). */
-export function Screen({ title, eyebrow, back, right, children, loading, onRefresh, testID, footer, bottomSpace = 40 }: {
-  title?: string; eyebrow?: string; back?: string; right?: ReactNode; children: ReactNode; loading?: boolean;
+// ---------- the screen ----------
+
+/** The soft, wide crimson warmth at the top of every screen (Settings → Look → Flat turns it off). */
+function Glow() {
+  const { settings } = useSettings();
+  if (settings.look === 'flat') return null;
+  return (
+    <Svg pointerEvents="none" style={[StyleSheet.absoluteFill, { height: 520 }]} width="100%" height={520}>
+      <Defs>
+        <RadialGradient id="glow" cx="50%" cy="0%" rx="80%" ry="62%" fx="50%" fy="0%">
+          <Stop offset="0" stopColor="#821A26" stopOpacity={0.42} />
+          <Stop offset="1" stopColor="#821A26" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="520" fill="url(#glow)" />
+    </Svg>
+  );
+}
+
+/** Round icon button in the nav row (back, close, settings). */
+export function RoundButton({ icon, onPress, label, testID }: { icon: IconName; onPress: () => void; label: string; testID?: string }) {
+  const c = useColors();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}
+      style={({ pressed }) => [s.round, { backgroundColor: c.fill, borderColor: c.sep }, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} size={18} color={c.fg} />
+    </Pressable>
+  );
+}
+
+/** Every screen: optional nav row (round back or close button, right action), small line over a 28 title, scrolling body.
+ * KeyboardAvoidingView shrinks the scroll area above the keyboard (Android draws edge-to-edge and no longer resizes). */
+export function Screen({ title, eyebrow, back, close, right, children, loading, onRefresh, testID, footer, bottomSpace = 40 }: {
+  title?: string; eyebrow?: string; back?: string; close?: boolean; right?: ReactNode; children: ReactNode; loading?: boolean;
   onRefresh?: () => void; testID?: string; footer?: ReactNode; bottomSpace?: number;
 }) {
   const c = useColors();
   const top = useSafeAreaInsets().top;
-  const glass = useGlass(); // set inside the tab navigator: leave room for the floating bar and let it blur this screen
-  const target = useRef<ComponentRef<typeof View>>(null);
-  useFocusEffect(useCallback(() => { glass?.setTarget(target); }, [glass]));
-  const bottom = bottomSpace + (glass?.inset ?? 0);
+  const bottom = bottomSpace + useTabInset();
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
-      {/* paddingTop here, not in the scroll content: content clips below the status bar instead of sliding under it. */}
-      <BlurTargetView ref={target} style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
-      <ScrollView
-        testID={testID}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: space.lg, paddingTop: space.xs, paddingBottom: bottom, gap: space.sm }}
-        keyboardShouldPersistTaps="handled"
-        // No bounce or glow: content that fits stays put. iOS pull-to-refresh needs the bounce, so keep it there.
-        overScrollMode="never" bounces={!!onRefresh}
-        refreshControl={onRefresh ? <RefreshControl refreshing={!!loading} onRefresh={onRefresh} tintColor={c.fg2} colors={[c.fg]} /> : undefined}>
-        {(back || right || eyebrow) ? (
+      <Glow />
+      <ScrollView testID={testID} style={{ flex: 1, marginTop: top }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: space.sm, paddingBottom: bottom, gap: space.md }}
+        keyboardShouldPersistTaps="handled" overScrollMode="never" bounces={!!onRefresh}
+        refreshControl={onRefresh ? <RefreshControl refreshing={!!loading} onRefresh={onRefresh} tintColor={c.fg2} colors={[c.red]} progressBackgroundColor={c.solid} /> : undefined}>
+        {(back || close || right) ? (
           <View style={s.navTop}>
-            {back ? (
-              <Pressable testID="nav-back" accessibilityRole="button" accessibilityLabel={`Back to ${back}`} hitSlop={12}
-                onPress={() => router.back()} style={({ pressed }) => [s.back, pressed && { opacity: 0.5 }]}>
-                <Icon name="chevron-back" size={24} color={c.fg} />
-                <T>{back}</T>
-              </Pressable>
-            ) : eyebrow ? <T v="eyebrow" color={c.fg2}>{eyebrow}</T> : <View />}
+            {back || close ? (
+              <RoundButton testID="nav-back" icon={close ? 'close' : 'chevron-back'} label={close ? 'Close' : `Back to ${back}`}
+                onPress={() => router.back()} />
+            ) : <View />}
             {right}
           </View>
         ) : null}
-        {title ? <T v="largeTitle" accessibilityRole="header" style={s.largeTitle}>{title}</T> : null}
+        {title ? (
+          <View style={{ marginBottom: space.xs }}>
+            {eyebrow ? <T v="footnote" color={c.fg2}>{eyebrow}</T> : null}
+            <T v="title" accessibilityRole="header">{title}</T>
+          </View>
+        ) : null}
         {children}
       </ScrollView>
-      </BlurTargetView>
       {footer}
     </KeyboardAvoidingView>
   );
 }
 
-/** Small uppercase eyebrow above a group ("CONTAINS", "HEALTH JOURNAL"). */
+/** Quiet label over a group ("Later today", "Changes and visits"), with an optional action on the right. */
 export function GroupLabel({ children, right }: { children: string; right?: ReactNode }) {
   const c = useColors();
   return (
     <View style={s.groupLabel}>
-      <T v="eyebrow" color={c.fg2}>{children}</T>
-      {right}
-    </View>
-  );
-}
-
-/** Bold section heading (Summary's "Schedule", "Pinned"). */
-export function SectionHead({ children, right }: { children: string; right?: ReactNode }) {
-  return (
-    <View style={s.sectHead}>
-      <T v="title2" accessibilityRole="header">{children}</T>
+      <T v="footnote" color={c.fg2}>{children}</T>
       {right}
     </View>
   );
@@ -158,13 +187,14 @@ export function Card({ children, style, onPress, testID, label }: {
   children: ReactNode; style?: ViewStyle; onPress?: () => void; testID?: string; label?: string;
 }) {
   const c = useColors();
-  const body = [s.card, { backgroundColor: c.card }, elevation(c), style];
+  const body = [s.card, { backgroundColor: c.card, borderColor: c.sep }, style];
   return onPress ? (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [...body, pressed && { opacity: 0.75 }]}>{children}</Pressable>
   ) : <View testID={testID} style={body}>{children}</View>;
 }
 
+/** A plain list row: optional left (time, token), title and detail, optional right, chevron when it opens something. */
 export function Row({ title, sub, left, right, onPress, testID, last, label, tint }: {
   title: string; sub?: string | null; left?: ReactNode; right?: ReactNode; onPress?: () => void; testID?: string;
   last?: boolean; label?: string; tint?: string;
@@ -173,12 +203,12 @@ export function Row({ title, sub, left, right, onPress, testID, last, label, tin
   const inner = (
     <View style={[s.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.sep }]}>
       {left}
-      <View style={{ flex: 1 }}>
-        <T color={tint}>{title}</T>
-        {sub ? <T v="footnote" color={c.fg2} style={{ marginTop: 1 }}>{sub}</T> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T v="headline" color={tint}>{title}</T>
+        {sub ? <T v="footnote" color={c.fg2} style={{ marginTop: 2 }}>{sub}</T> : null}
       </View>
       {right}
-      {onPress ? <Icon name="chevron-forward" size={18} color={c.fg3} /> : null}
+      {onPress ? <Icon name="chevron-forward" size={16} color={c.fg3} /> : null}
     </View>
   );
   return onPress ? (
@@ -187,86 +217,87 @@ export function Row({ title, sub, left, right, onPress, testID, last, label, tin
   ) : <View testID={testID}>{inner}</View>;
 }
 
-/** Eyebrow line at the top of a card: 16 px glyph + label in the card's meaning colour, muted note, chevron. */
-export function CardHeader({ icon, color, title, right, chevron }: {
-  icon: IconName; color: string; title: string; right?: string; chevron?: boolean;
-}) {
+/** Status chip: a dot and a word. red = alert, amber = runs out or late, mint = taken, plain = neutral. */
+export function Pill({ text, tone = 'plain', testID }: { text: string; tone?: 'red' | 'amber' | 'mint' | 'plain'; testID?: string }) {
   const c = useColors();
+  const [fg, bg] = tone === 'red' ? [c.red2, c.redSoft] : tone === 'amber' ? [c.amber, c.amberSoft]
+    : tone === 'mint' ? [c.mint, c.mintSoft] : [c.fg2, c.fill];
   return (
-    <View style={s.cardHeader}>
-      <Icon name={icon} size={16} color={color} />
-      <T v="eyebrow" color={color} style={{ flex: 1 }}>{title}</T>
-      {right ? <T v="footnote" color={c.fg2}>{right}</T> : null}
-      {chevron ? <Icon name="chevron-forward" size={16} color={c.fg3} /> : null}
+    <View testID={testID} style={[s.pill, { backgroundColor: bg }]}>
+      {tone !== 'plain' ? <View style={[s.dot, { backgroundColor: fg }]} /> : null}
+      <T v="caption" color={fg}>{text}</T>
     </View>
   );
 }
 
-export function Big({ value, unit, color }: { value: string | number; unit?: string; color?: string }) {
-  const c = useColors();
-  return (
-    <T v="stat" color={color}>
-      {value}
-      {unit ? <T v="subhead" color={c.fg2}> {unit}</T> : null}
-    </T>
-  );
-}
-
-export function Pill({ text, color, soft }: { text: string; color: string; soft?: string }) {
-  return (
-    <View style={[s.pill, { backgroundColor: soft ?? `${color}22` }]}>
-      <T v="caption" color={color}>{text}</T>
-    </View>
-  );
-}
-
-/** primary = ink pill (one per screen) · plain = tonal pill · danger = tonal pill, red text ·
- * destructive = filled red pill (only for the confirm button of an irreversible action). */
-export function Button({ title, onPress, testID, kind = 'primary', disabled, busy, icon }: {
+/** primary = crimson (one per screen, where you act) · plain = tonal · danger = tonal with crimson text ·
+ * destructive = crimson, for the confirm button of an irreversible action. small = the 36 px header size. */
+export function Button({ title, onPress, testID, kind = 'primary', disabled, busy, icon, small }: {
   title: string; onPress: () => void; testID?: string; kind?: 'primary' | 'plain' | 'danger' | 'destructive'; disabled?: boolean;
-  busy?: boolean; icon?: IconName;
+  busy?: boolean; icon?: IconName; small?: boolean;
 }) {
   const c = useColors();
-  const primary = kind === 'primary';
-  const bg = primary ? c.accent : kind === 'destructive' ? c.red : c.fill;
-  const fg = primary ? c.onAccent : kind === 'destructive' ? '#FFFFFF' : kind === 'danger' ? c.red : c.fg;
+  const red = kind === 'primary' || kind === 'destructive';
+  const fg = red ? '#FFFFFF' : kind === 'danger' ? c.red2 : c.fg;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title}
       accessibilityState={{ disabled: !!(disabled || busy) }} disabled={disabled || busy} onPress={onPress}
-      style={({ pressed }) => [s.button, { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.75 : 1 }]}>
+      style={({ pressed }) => [s.button, small && s.buttonSmall, red ? { boxShadow: `0 8px 20px -8px ${c.glow}` } : { backgroundColor: c.fill, borderColor: c.sep, borderWidth: 1 },
+        { opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }]}>
+      {red ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} /> : null}
       {busy ? <ActivityIndicator color={fg} /> : (
         <>
-          {icon ? <Icon name={icon} size={18} color={fg} /> : null}
-          {/* One centred line, never a ragged wrap. Not adjustsFontSizeToFit: on Android with a system font scale > 1 it
-              cut "Add and Check Safety" to "Add and Check". Keep labels short instead. */}
-          <T v="headline" color={fg} numberOfLines={1} style={{ flexShrink: 1, textAlign: 'center' }}>{title}</T>
+          {icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
+          {/* One centred line, never a ragged wrap; keep labels short rather than shrinking the font. */}
+          <T v="headline" color={fg} numberOfLines={1} style={[{ flexShrink: 1, textAlign: 'center' }, small && { fontSize: 14 }]}>{title}</T>
         </>
       )}
     </Pressable>
   );
 }
 
-/** Selectable pill (times, forms, routes, filters, settings). Selected = ink. */
+/** Selectable pill (times, forms, routes, settings choices). Selected = lit glass. */
 export function Chip({ text, on, onPress, testID, label, role = 'radio', icon, small, mono }: {
   text: string; on: boolean; onPress: () => void; testID?: string; label?: string; role?: 'radio' | 'checkbox' | 'tab';
   icon?: IconName; small?: boolean; mono?: boolean;
 }) {
   const c = useColors();
-  const fg = on ? c.onAccent : c.fg;
+  const fg = on ? c.fg : c.fg2;
   return (
     <Pressable testID={testID} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
       accessibilityLabel={label ?? text} onPress={onPress}
-      style={({ pressed }) => [s.chip, small && s.chipSmall, on ? { backgroundColor: c.accent } : { backgroundColor: c.card, ...elevation(c) },
+      style={({ pressed }) => [s.chip, small && s.chipSmall, { backgroundColor: on ? c.fill2 : c.fill, borderColor: on ? c.edge : c.sep },
         pressed && { opacity: 0.75 }]}>
-      {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <T v={small ? 'footnote' : 'subhead'} color={fg} style={[small && { fontWeight: '600' }, mono && { fontVariant: ['tabular-nums'] }]}>{text}</T>
+      {icon ? <Icon name={icon} size={16} color={on ? c.red2 : fg} /> : null}
+      <T v={mono ? 'mono' : small ? 'footnote' : 'callout'} color={fg} numberOfLines={1} style={on && !mono && { fontFamily: type.headline.fontFamily }}>{text}</T>
     </Pressable>
+  );
+}
+
+/** Segmented filter or switch: equal parts in one rounded track (Current / Past / Expiry, Next dose / Today). */
+export function Segmented<K extends string>({ options, value, onChange, testID, compact }: {
+  options: [K, string][]; value: K; onChange: (k: K) => void; testID: string; compact?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="tablist" style={[s.seg, compact && s.segCompact, { backgroundColor: c.fill, borderColor: compact ? 'transparent' : c.sep }]}>
+      {options.map(([k, label]) => {
+        const on = k === value;
+        return (
+          <Pressable key={k} testID={`${testID}-${k}`} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            accessibilityLabel={label} onPress={() => onChange(k)}
+            style={[s.segItem, compact && s.segItemCompact, on && { backgroundColor: c.fill2 }]}>
+            <T v={compact ? 'caption' : 'footnote'} color={on ? c.fg : c.fg2} style={on && { fontFamily: type.headline.fontFamily }}>{label}</T>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 export function FieldLabel({ children }: { children: string }) {
   const c = useColors();
-  return <T v="footnote" color={c.fg2} style={{ fontWeight: '500' }}>{children}</T>;
+  return <T v="footnote" color={c.fg2}>{children}</T>;
 }
 
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
@@ -274,10 +305,10 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel>{label}</FieldLabel>
-      {/* The box is a View: Android resets a TextInput's padding when its background changes (theme switch).
-          Caller style is merged, never replaces ours: replacing it left the text black on a dark screen. */}
-      <View style={[s.inputBox, { backgroundColor: c.card }, elevation(c)]}>
-        <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} {...props}
+      {/* The box is a View: Android resets a TextInput's padding when its background changes.
+          Caller style is merged, never replaces ours: replacing it once left the text black on a dark screen. */}
+      <View style={[s.inputBox, { backgroundColor: c.fill, borderColor: c.edge }]}>
+        <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} selectionColor={c.red2} cursorColor={c.red2} {...props}
           style={[s.input, type.body, { color: c.fg }, style]} />
       </View>
     </View>
@@ -297,55 +328,55 @@ export function LoadState({ loading, error, hasData, onRetry }: {
       </View>
     );
   }
-  return loading && !hasData ? <ActivityIndicator testID="loading" size="large" color={c.fg2} style={{ marginTop: 48 }} /> : null;
+  return loading && !hasData ? <ActivityIndicator testID="loading" size="large" color={c.red2} style={{ marginTop: 48 }} /> : null;
 }
 
+/** info = quiet glass · error = warm crimson tint (never an alarm). */
 export function Notice({ text, tone = 'info', testID }: { text: string; tone?: 'info' | 'error'; testID?: string }) {
   const c = useColors();
+  const err = tone === 'error';
   return (
-    <View testID={testID} style={[s.notice, { backgroundColor: tone === 'error' ? c.redSoft : c.fill }]}>
-      <T v="callout" color={tone === 'error' ? c.red : c.fg2}>{text}</T>
+    <View testID={testID} style={[s.notice, err ? { backgroundColor: 'rgba(150,26,40,0.18)', borderColor: 'rgba(255,120,120,0.14)' }
+      : { backgroundColor: c.card, borderColor: c.sep }]}>
+      <T v="footnote" color={err ? c.fg : c.fg2}>{text}</T>
     </View>
   );
 }
 
 export function Disclaimer({ text }: { text?: string }) {
-  return <Notice text={text ?? 'MedBuddy supports your decisions and does not replace advice. Do not start, stop or change a medicine on your own. Consult your doctor or pharmacist.'} />;
+  return <Notice text={text ?? 'MedBuddy supports your decisions and does not replace advice. Do not start, stop or change a medicine on your own. Ask your doctor or pharmacist.'} />;
 }
 
-/** Row badge (kept under its old name for the screens that use it). */
-export function IconBubble({ icon, color }: { icon: IconName; color: string; soft?: string }) {
-  return <Badge icon={icon} color={color} />;
+/** Round icon in the medicine's place for things that are not a medicine (Settings rows, journal events). */
+export function IconBubble({ icon, color }: { icon: IconName; color?: string }) {
+  const c = useColors();
+  return (
+    <View style={[s.bubble, { backgroundColor: c.fill, borderColor: c.sep }]}>
+      <Icon name={icon} size={18} color={color ?? c.fg2} />
+    </View>
+  );
 }
 
 const s = StyleSheet.create({
-  largeTitle: { marginTop: 2, marginBottom: 6 },
   navTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 40 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -6, minHeight: 40 },
-  groupLabel: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: space.lg, marginBottom: 2, marginHorizontal: 4 },
-  sectHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: space.lg, marginBottom: 2, marginHorizontal: 2 },
-  card: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, minHeight: 52 },
-  pill: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 3, alignSelf: 'flex-start' },
+  round: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  groupLabel: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm, marginHorizontal: 2 },
+  card: { borderRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, minHeight: 56 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 9, height: 24, alignSelf: 'flex-start' },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   button: { borderRadius: radius.pill, paddingHorizontal: space.xl, minHeight: 50, flexDirection: 'row', gap: space.sm,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  buttonSmall: { minHeight: 36, paddingHorizontal: 14, gap: 4 },
+  chip: { borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: space.lg, minHeight: 40, flexDirection: 'row', gap: 6,
     alignItems: 'center', justifyContent: 'center' },
-  chip: { borderRadius: radius.pill, paddingHorizontal: space.lg, minHeight: 40, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  chipSmall: { paddingHorizontal: 14, minHeight: 32 },
-  inputBox: { borderRadius: radius.md },
-  input: { paddingHorizontal: 14, paddingVertical: space.md, minHeight: 50 }, // same box as MedForm's select rows
-  notice: { borderRadius: radius.lg, padding: 14 },
+  chipSmall: { paddingHorizontal: 8, minHeight: 32 },
+  seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, borderWidth: 1 },
+  segCompact: { alignSelf: 'flex-start', padding: 3, gap: 2 },
+  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 34, borderRadius: radius.pill },
+  segItemCompact: { flex: 0, paddingHorizontal: 12, minHeight: 28 },
+  inputBox: { borderRadius: radius.md, borderWidth: 1 },
+  input: { paddingHorizontal: 14, paddingVertical: space.md, minHeight: 50 },
+  notice: { borderRadius: radius.lg, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16 },
+  bubble: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
-
-/** The user's avatar: initials on their chosen colour, or a person glyph before they set a name. */
-export function Avatar({ size = 36 }: { size?: number }) {
-  const { settings } = useSettings();
-  const text = initials(settings.name);
-  return (
-    <LinearGradient colors={[lighten(settings.avatarColor, 0.3), settings.avatarColor]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }}
-      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      {text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{text}</Text>
-        : <Icon name="person" size={size * 0.5} color="#fff" />}
-    </LinearGradient>
-  );
-}

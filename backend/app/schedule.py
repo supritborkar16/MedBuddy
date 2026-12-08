@@ -39,7 +39,7 @@ def doses(db: Session, start: date, end: date, meds: list[Medication] | None = N
                 late_from = (log.snoozed_until if log and log.status == "snoozed" else at) + MISSED_AFTER
                 if status in ("pending", "snoozed") and t > late_from:
                     status = "missed"
-                out.append({"medication_id": m.id, "brand_name": m.product.brand_name, "dose_text": m.dose_text,
+                out.append({"medication_id": m.id, "brand_name": m.product.brand_name, "dosage_form": m.product.dosage_form, "dose_text": m.dose_text,
                             "ingredients_text": ", ".join(f"{pi.ingredient.canonical_name} {_amt(pi)}".strip()
                                                           for pi in m.product.ingredients),
                             "scheduled_for": at.isoformat(), "time": hhmm, "status": status,

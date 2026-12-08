@@ -1,201 +1,274 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { useConfirm } from '@/components/Confirm';
-import { useTabInset } from '@/components/GlassTabBar';
-import { Avatar, Big, Button, Card, CardHeader, Icon, LoadState, Pill, Screen, SectionHead, T, useLoad } from '@/components/ui';
-import { PickerSheet, TimePreview, pad2, range } from '@/components/WheelPicker';
-import { Dose, DoseStatus, Summary, api } from '@/lib/api';
-import { syncReminders } from '@/lib/reminders';
+import { useTabInset } from '@/components/TabBar';
+import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, RoundButton, Screen, Segmented, T, Token, useLoad } from '@/components/ui';
+import { Dose, api } from '@/lib/api';
 import { useSettings } from '@/lib/settings';
-import { ALERT_LABEL, ColorKey, Colors, fmtExpiry, fmtLongDay, fmtTime, radius, useColors } from '@/lib/theme';
+import { ALERT_LABEL, Colors, fmtLongDay, radius, type, useColors } from '@/lib/theme';
 
-const TAG: Partial<Record<DoseStatus, [string, ColorKey, ColorKey]>> = {
-  skipped: ['Skipped', 'gray', 'graySoft'], snoozed: ['Snoozed', 'orange', 'orangeSoft'], missed: ['Missed', 'red', 'redSoft'],
-};
-const HOURS = range(0, 23).map((h) => ({ label: pad2(h), value: pad2(h) }));
-const MINUTES = range(0, 59).map((m) => ({ label: pad2(m), value: pad2(m) }));
+/** "in 2 h 15 min" until a HH:MM later today. */
+function until(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const now = new Date();
+  const mins = h * 60 + m - (now.getHours() * 60 + now.getMinutes());
+  if (mins <= 0) return 'now';
+  return `in ${mins >= 60 ? `${Math.floor(mins / 60)} h ` : ''}${mins % 60 ? `${mins % 60} min` : ''}`.trim();
+}
+const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const keyOf = (d: Dose) => `${d.medication_id}-${d.time}`;
 
-function Ring({ value, total, c }: { value: number; total: number; c: Colors }) {
-  const r = 28, len = 2 * Math.PI * r;
+/** Today's doses as a ring of segments, the taken ones lit (the readiness-dial idea). */
+function Dial({ taken, total, c }: { taken: number; total: number; c: Colors }) {
+  const n = Math.max(total, 1), size = 200, r = 82, cx = size / 2, cy = size / 2;
+  const sweep = 270, start = 135, gap = n > 1 ? 6 : 0;
+  const pt = (deg: number) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
   return (
-    <Svg width={68} height={68} viewBox="0 0 68 68" style={{ transform: [{ rotate: '-90deg' }] }}>
-      <Circle cx={34} cy={34} r={r} stroke={c.greenSoft} strokeWidth={9} fill="none" />
-      <Circle cx={34} cy={34} r={r} stroke={c.green} strokeWidth={9} fill="none" strokeLinecap="round"
-        strokeDasharray={len} strokeDashoffset={total ? len * (1 - value / total) : len} />
+    <Svg width={size} height={size * 0.86} viewBox={`0 0 ${size} ${size * 0.86}`}>
+      {Array.from({ length: n }, (_, i) => {
+        const a0 = start + (sweep / n) * i + gap / 2, a1 = start + (sweep / n) * (i + 1) - gap / 2;
+        const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+        return <Path key={i} d={`M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`} fill="none" strokeWidth={12}
+          stroke={i < taken ? c.red : c.fill2} />;
+      })}
     </Svg>
   );
 }
 
-/** Status under the dose ring. A missed dose is never "all logged" (issue #13). */
-function statusLine(d: Summary) {
-  const missed = d.doses.filter((x) => x.status === 'missed').length;
-  const m = missed ? `${missed} dose${missed === 1 ? '' : 's'} missed today` : '';
-  if (d.next_dose) return `Next: ${d.next_dose.brand_name} at ${fmtTime(d.next_dose.time)}${m ? ` · ${m}` : ''}`;
-  return m || (d.total_today ? 'All doses logged for today' : 'No doses scheduled today.');
-}
-
-export default function SummaryScreen() {
+export default function HomeScreen() {
   const c = useColors();
   const { data, error, loading, reload } = useLoad(api.summary);
-  const [open, setOpen] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Dose | null>(null);
+  const [view, setView] = useState<'next' | 'today'>('next');
+  const [open, setOpen] = useState<Dose | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const { settings } = useSettings();
   const snooze = settings.snoozeMinutes;
   const inset = useTabInset();
   const confirm = useConfirm();
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 1800); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2400); return () => clearTimeout(t); }, [toast]);
 
   async function log(d: Dose, status: 'taken' | 'skipped' | 'snoozed') {
+    setOpen(null);
     try {
       await api.logDose({ medication_id: d.medication_id, scheduled_for: d.scheduled_for, status, snooze_minutes: snooze });
       if (settings.haptics && status === 'taken') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setOpen(null);
-      setToast(status === 'taken' ? `${d.brand_name} logged as taken` : status === 'skipped' ? `${d.brand_name} skipped` : `${d.brand_name} snoozed ${snooze} min`);
+      setToast(status === 'taken' ? `${d.brand_name} logged at ${nowHHMM()}` : status === 'skipped' ? `${d.brand_name} skipped`
+        : `${d.brand_name}: reminding you in ${snooze} min`);
       reload();
     } catch (e) {
-      await confirm({ title: 'Could not log dose', message: (e as Error).message, cancel: null, icon: 'alert-circle' });
+      await confirm({ title: 'Could not log the dose', message: (e as Error).message, cancel: null, icon: 'alert-circle' });
     }
   }
 
-  /** Tap a time in the schedule to move that daily dose; reminders are rescheduled to match. */
-  async function moveTime(d: Dose, to: string) {
-    setEditing(null);
-    if (to === d.time) return;
-    try {
-      const m = (await api.medications('active')).find((x) => x.id === d.medication_id);
-      if (!m) throw new Error('This medicine is no longer in your current list.');
-      if (m.times.includes(to)) throw new Error(`${d.brand_name} already has a dose at ${to}.`);
-      await api.updateMedication(m.id, { times: m.times.map((t) => (t === d.time ? to : t)) });
-      await syncReminders();
-      setToast(`${d.brand_name} moved to ${fmtTime(to)}`);
-      reload();
-    } catch (e) {
-      await confirm({ title: 'Could not change the time', message: (e as Error).message, cancel: null, icon: 'alert-circle' });
-    }
-  }
+  const doses = data?.doses ?? [];
+  const missed = doses.filter((d) => d.status === 'missed');
+  const next = data?.next_dose ?? null;
+  const later = doses.filter((d) => (d.status === 'pending' || d.status === 'snoozed') && (!next || keyOf(d) !== keyOf(next)));
+  const taken = data?.taken_today ?? 0;
+  const runsOut = data?.expiry && data.expiry.status !== 'ok' ? data.expiry : null;
+  const empty = data?.medication_count === 0;
 
   return (
-    <Screen title="Summary" eyebrow={data ? fmtLongDay(data.date) : ' '} loading={loading} onRefresh={reload} testID="summary-screen"
-      right={<Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Profile and settings" hitSlop={8}
-        onPress={() => router.push('/settings')} style={({ pressed }) => pressed && { opacity: 0.6 }}><Avatar size={36} /></Pressable>}
-      footer={toast ? <View pointerEvents="none" style={[st.toast, { backgroundColor: c.accent, bottom: inset }]}><T v="subhead" color={c.onAccent}>{toast}</T></View> : null}>
+    <Screen title="Home" eyebrow={data ? fmtLongDay(data.date) : ' '} loading={loading} onRefresh={reload} testID="summary-screen"
+      right={<RoundButton testID="open-settings" icon="settings" label="Settings" onPress={() => router.push('/settings')} />}
+      footer={toast ? (
+        <View pointerEvents="none" testID="toast" style={[st.toast, { backgroundColor: 'rgba(36,24,24,0.97)', borderColor: c.edge, bottom: inset }]}>
+          <View style={[st.toastIc, { backgroundColor: c.mintSoft }]}><Icon name="check" size={14} color={c.mint} strokeWidth={2.4} /></View>
+          <T v="callout" style={{ flex: 1 }}>{toast}</T>
+        </View>
+      ) : null}>
       <LoadState loading={loading} error={error} hasData={!!data} onRetry={reload} />
-      {data && (
-        <>
-          <Card testID="doses-card">
-            <CardHeader icon="pill" color={c.fg} title="Today’s Doses" right="Now" />
-            <View style={st.ringRow}>
-              <Ring value={data.taken_today} total={data.total_today} c={c} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Big value={data.taken_today} unit={`of ${data.total_today} taken`} />
-                <T v="footnote" color={c.fg2} testID="next-dose">
-                  {statusLine(data)}
-                </T>
+
+      {empty ? (
+        <View style={st.empty} testID="home-empty">
+          <Token form="tablet" color={c.red} size={74} />
+          <T v="title2">Add your first medicine</T>
+          <T v="footnote" color={c.fg2} style={{ textAlign: 'center' }}>
+            Find it by the name on the strip, then set when you take it. MedBuddy reminds you from then on.
+          </T>
+          <Button small title="Add medicine" testID="summary-add" onPress={() => router.push('/add')} />
+          <T v="footnote" color={c.fg3} style={{ textAlign: 'center', marginTop: 8 }}>No account needed. Everything stays on this phone.</T>
+        </View>
+      ) : null}
+
+      {data && !empty ? (
+        <Card testID="doses-card" style={{ gap: 12 }}>
+          <View style={st.cardTop}>
+            <Segmented compact testID="home-view" value={view} onChange={setView} options={[['next', 'Next dose'], ['today', 'Today']]} />
+            {view === 'next' && next ? <T v="headline" color={c.red2}>{until(next.time)}</T> : null}
+          </View>
+          {view === 'today' ? (
+            <View style={{ alignItems: 'center' }}>
+              <Dial taken={taken} total={data.total_today} c={c} />
+              <View style={st.dialMid} pointerEvents="none">
+                <T style={type.hero}>{taken}<T v="title2"> of {data.total_today}</T></T>
+                <T v="footnote" color={c.fg2}>doses taken today</T>
               </View>
+              <T v="footnote" color={c.fg2} testID="next-dose">
+                {next ? `Next: ${next.brand_name} at ${next.time}` : data.total_today ? (missed.length ? 'No upcoming doses.' : 'Nothing left for today.') : 'No doses scheduled today.'}
+              </T>
             </View>
-          </Card>
-
-          {data.doses.length > 0 && <SectionHead>Schedule</SectionHead>}
-          {data.doses.length > 0 && (
-            <Card style={{ paddingVertical: 0, paddingHorizontal: 0, gap: 0 }}>
-              {data.doses.map((d, i) => {
-                const key = `${d.medication_id}-${d.time}`;
-                const taken = d.status === 'taken';
-                const tag = TAG[d.status];
-                const sub = [d.ingredients_text, d.dose_text].filter(Boolean).join(' · ');
-                return (
-                  <View key={key}>
-                    {i > 0 ? <View style={[st.sep, { backgroundColor: c.sep }]} /> : null}
-                    <View style={st.dose}>
-                      <Pressable testID={`time-${d.brand_name}-${d.time}`} accessibilityRole="button" hitSlop={6}
-                        accessibilityLabel={`${d.brand_name} at ${d.time}. Change time`} onPress={() => setEditing(d)}
-                        style={({ pressed }) => [st.time, { backgroundColor: c.fill }, pressed && { opacity: 0.6 }]}>
-                        <T v="subhead" style={{ fontVariant: ['tabular-nums'] }}>{d.time}</T>
-                      </Pressable>
-                      <Pressable testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" style={st.doseMain}
-                        accessibilityLabel={`${d.time} ${d.brand_name}${tag ? `, ${tag[0]}` : taken ? ', taken' : ''}. Show options`}
-                        onPress={() => setOpen(open === key ? null : key)}>
-                        <View style={{ flex: 1 }}>
-                          <T numberOfLines={1}>{d.brand_name}</T>
-                          {/* Only when there is something to say: an empty line pushed the name off-centre. */}
-                          {sub ? <T v="footnote" color={c.fg2} numberOfLines={2}>{sub}</T> : null}
-                        </View>
-                        {tag ? <Pill text={tag[0]} color={c[tag[1]]} soft={c[tag[2]]} /> : null}
-                      </Pressable>
-                      <Pressable testID={`check-${d.brand_name}-${d.time}`} accessibilityRole="checkbox" accessibilityState={{ checked: taken }}
-                        accessibilityLabel={`Mark ${d.brand_name} at ${d.time} as taken`} hitSlop={10} disabled={taken}
-                        onPress={() => log(d, 'taken')}
-                        style={[st.check, { borderColor: taken ? c.green : c.fg3, backgroundColor: taken ? c.green : 'transparent' }]}>
-                        {taken ? <Icon name="checkmark" size={16} color="#FFFFFF" strokeWidth={3} /> : null}
-                      </Pressable>
-                    </View>
-                    {open === key && (
-                      <View style={st.actions}>
-                        {!taken ? <Button title="Taken" testID="dose-action-taken" onPress={() => log(d, 'taken')} /> : null}
-                        <View style={{ flexDirection: 'row', gap: 8 }}>
-                          <View style={{ flex: 1 }}><Button kind="plain" title="Skip" testID="dose-action-skip" onPress={() => log(d, 'skipped')} /></View>
-                          <View style={{ flex: 1 }}><Button kind="plain" title={`Snooze ${snooze} min`} testID="dose-action-snooze" onPress={() => log(d, 'snoozed')} /></View>
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-            </Card>
+          ) : next ? (
+            <>
+              <T style={[type.hero, { color: c.fg }]} testID="next-dose">{next.time}</T>
+              <Pressable testID={`dose-${next.brand_name}-${next.time}`} accessibilityRole="button" onPress={() => setOpen(next)}
+                accessibilityLabel={`${next.brand_name} at ${next.time}. Show options`} style={st.doseRow}>
+                <MedToken id={next.medication_id} form={next.dosage_form} size={40} />
+                <View style={{ flex: 1 }}>
+                  <T v="headline">{next.brand_name}</T>
+                  {next.dose_text ? <T v="footnote" color={c.fg2}>{next.dose_text}</T> : null}
+                </View>
+                {next.status === 'snoozed' ? <Pill text="Snoozed" tone="amber" /> : null}
+              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Button title="Taken" testID="next-taken" onPress={() => log(next, 'taken')} /></View>
+                <View style={{ flex: 1 }}><Button kind="plain" title="Skip" testID="next-skip" onPress={() => log(next, 'skipped')} /></View>
+              </View>
+            </>
+          ) : (
+            <View style={{ gap: 2 }} testID="next-dose">
+              <T v="title2">{data.total_today ? (missed.length ? 'No upcoming doses' : 'Nothing left for today') : 'No doses scheduled today'}</T>
+              <T v="footnote" color={c.fg2}>{data.total_today ? `${taken} of ${data.total_today} doses taken.` : 'Add reminder times on a medicine’s page.'}</T>
+            </View>
           )}
+        </Card>
+      ) : null}
 
-          <SectionHead>Pinned</SectionHead>
-          {data.batch_alerts.map((b) => (
-            <Card key={b.medication_id} testID="pinned-batch" label="Batch alert" onPress={() => router.push(`/medication/${b.medication_id}`)}>
-              <CardHeader icon="batch-alert" color={c.red} title="Batch Alert" right={`Batch ${b.batch_no}`} chevron />
-              <T v="title2" color={c.red}>{ALERT_LABEL[b.alerts[0].alert_type]}</T>
-              <T v="footnote" color={c.fg2}>{b.brand_name}: a stored alert names this batch. Show the pack to your pharmacist or doctor.</T>
-            </Card>
+      {data && !empty && missed.slice(0, 1).map((d) => (
+        <Card key={keyOf(d)} testID="missed-card">
+          <T v="caption" color={c.amber}>Not marked yet</T>
+          <Pressable testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
+            accessibilityLabel={`${d.brand_name}, due at ${d.time}, not marked yet. Show options`} style={st.doseRow}>
+            <MedToken id={d.medication_id} form={d.dosage_form} size={40} />
+            <View style={{ flex: 1 }}>
+              <T v="headline">{d.brand_name}</T>
+              <T v="footnote" color={c.fg2}>Due at <T v="mono" color={c.fg2}>{d.time}</T></T>
+            </View>
+          </Pressable>
+          <Button title="I took it" testID="missed-taken" onPress={() => log(d, 'taken')} />
+          <Button kind="plain" title="Skip today" testID="missed-skip" onPress={() => log(d, 'skipped')} />
+          <T v="footnote" color={c.fg2}>
+            {missed.length > 1 ? `${missed.length} doses missed today. ` : '1 dose missed today. '}
+            Not sure what to do about a late dose? Ask your doctor or pharmacist.
+          </T>
+        </Card>
+      ))}
+
+      {data?.batch_alerts.map((b) => (
+        <Pressable key={b.medication_id} testID="pinned-batch" accessibilityRole="button" accessibilityLabel={`Batch alert, ${b.brand_name}`}
+          onPress={() => router.push(`/medication/${b.medication_id}`)}
+          style={({ pressed }) => [st.alert, pressed && { opacity: 0.75 }]}>
+          <Pill text="Batch alert" tone="red" />
+          <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{b.brand_name}</T>
+          <T v="caption" color={c.fg2}>{ALERT_LABEL[b.alerts[0].alert_type]}</T>
+          <Icon name="chevron-forward" size={16} color={c.fg3} />
+        </Pressable>
+      ))}
+
+      {data && !empty && view === 'next' ? (
+        <View>
+          {later.length ? <GroupLabel>Later today</GroupLabel> : null}
+          {later.map((d) => (
+            <Pressable key={keyOf(d)} testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
+              accessibilityLabel={`${d.time} ${d.brand_name}${d.status === 'snoozed' ? ', snoozed' : ''}. Show options`}
+              style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
+              <T v="mono" color={c.fg2} style={st.time}>{d.time}</T>
+              <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
+              <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
+              {d.status === 'snoozed' ? <Pill text="Snoozed" tone="amber" /> : null}
+              <Icon name="chevron-forward" size={16} color={c.fg3} />
+            </Pressable>
           ))}
-          {data.expiry && (
-            <Card testID="pinned-expiry" label="Expiry" onPress={() => router.push(`/medication/${data.expiry!.medication_id}`)}>
-              <CardHeader icon="expiry" color={data.expiry.status === 'expired' ? c.red : data.expiry.status === 'ok' ? c.fg : c.orange} title="Expiry"
-                right={data.expiry.batch_no ? `Batch ${data.expiry.batch_no}` : undefined} chevron />
-              {data.expiry.status === 'expired' ? <Big value="Expired" color={c.red} />
-                : <Big value={data.expiry.days_left ?? '—'} unit="days left" color={data.expiry.status === 'expires_soon' ? c.orange : undefined} />}
-              <T v="footnote" color={c.fg2}>{data.expiry.brand_name} {data.expiry.status === 'expired' ? 'expired' : 'expires'} {fmtExpiry(data.expiry.expiry_date)}.</T>
-            </Card>
-          )}
-          <Card testID="pinned-adherence" label="Adherence" onPress={() => router.navigate('/timeline')}>
-            <CardHeader icon="stats-chart" color={c.green} title="Adherence" right="7 days" chevron />
-            <Big value={data.adherence_7d.percent ?? '—'} unit={data.adherence_7d.percent == null ? undefined : '%'} />
-            <T v="footnote" color={c.fg2}>
-              {data.adherence_7d.due ? `${data.adherence_7d.taken} of ${data.adherence_7d.due} doses logged as taken.` : 'No doses due yet.'}
-            </T>
-          </Card>
+          {taken ? (
+            <Pressable testID="taken-today" accessibilityRole="button" onPress={() => setView('today')}
+              style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
+              <View style={st.time}><Icon name="check" size={16} color={c.mint} strokeWidth={2.2} /></View>
+              <T v="callout" style={{ flex: 1 }}>{taken} dose{taken === 1 ? '' : 's'} taken today</T>
+              <Icon name="chevron-forward" size={16} color={c.fg3} />
+            </Pressable>
+          ) : null}
+          {runsOut ? (
+            <Pressable testID="pinned-expiry" accessibilityRole="button" onPress={() => router.push(`/medication/${runsOut.medication_id}`)}
+              style={({ pressed }) => [st.line, { borderBottomColor: 'transparent' }, pressed && { opacity: 0.6 }]}>
+              <View style={st.time}><Icon name="hourglass" size={18} color={runsOut.status === 'expired' ? c.red2 : c.amber} /></View>
+              <T v="callout" style={{ flex: 1 }}>{runsOut.brand_name} {runsOut.status === 'expired' ? 'has expired' : 'runs out'}</T>
+              <T v="headline" color={runsOut.status === 'expired' ? c.red2 : c.amber}>
+                {runsOut.status === 'expired' ? 'Expired' : `${runsOut.days_left} days`}
+              </T>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
-          {data.medication_count === 0 && (
-            <Button title="Add Medicine" testID="summary-add" onPress={() => router.push('/add')} />
-          )}
-        </>
-      )}
-      <PickerSheet visible={!!editing} testID="dose-time-picker" title="Change dose time" icon="alarm" accent={c.indigo}
-        preview={([h, m]) => <TimePreview hh={h} mm={m} />}
-        note={editing ? `Moves ${editing.brand_name}’s daily ${editing.time} dose and its reminder. Other times stay as they are.` : undefined}
-        columns={[{ key: 'hour', label: 'Hour', options: HOURS }, { key: 'minute', label: 'Minute', options: MINUTES }]}
-        value={editing ? editing.time.split(':') : ['09', '00']} onCancel={() => setEditing(null)}
-        onDone={([h, m]) => editing && moveTime(editing, `${h}:${m}`)} />
+      <DoseSheet dose={open} snooze={snooze} onClose={() => setOpen(null)} onLog={log} />
     </Screen>
   );
 }
 
+/** Any dose on Home opens this: taken now, later, skip, or open the medicine. */
+function DoseSheet({ dose, snooze, onClose, onLog }: {
+  dose: Dose | null; snooze: number; onClose: () => void; onLog: (d: Dose, s: 'taken' | 'skipped' | 'snoozed') => void;
+}) {
+  const c = useColors();
+  const bottom = useSafeAreaInsets().bottom;
+  const d = dose;
+  return (
+    <Modal visible={!!d} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable style={st.scrim} onPress={onClose} accessibilityLabel="Close" />
+      {d ? (
+        <View testID="dose-sheet" style={[st.sheet, { backgroundColor: c.sheet, borderColor: c.edge, paddingBottom: bottom + 16 }]}>
+          <View style={[st.grabber, { backgroundColor: c.edge }]} />
+          <View style={st.doseRow}>
+            <MedToken id={d.medication_id} form={d.dosage_form} size={44} />
+            <View style={{ flex: 1 }}>
+              <T v="title2">{d.brand_name}</T>
+              <T v="footnote" color={c.fg2}>Due <T v="mono" color={c.fg2}>{d.time}</T>{d.dose_text ? ` · ${d.dose_text}` : ''}</T>
+            </View>
+          </View>
+          {d.status !== 'taken' ? <Button title="Taken now" testID="dose-action-taken" onPress={() => onLog(d, 'taken')} /> : null}
+          <Act testID="dose-action-snooze" text="Remind me later" note={`${snooze} min`} onPress={() => onLog(d, 'snoozed')} />
+          <Act testID="dose-action-skip" text="Skip this dose" onPress={() => onLog(d, 'skipped')} />
+          <Pressable testID="dose-action-open" accessibilityRole="button" style={st.openLink}
+            onPress={() => { onClose(); router.push(`/medication/${d.medication_id}`); }}>
+            <T v="headline" color={c.red2}>Open {d.brand_name}</T>
+          </Pressable>
+        </View>
+      ) : null}
+    </Modal>
+  );
+}
+
+function Act({ text, note, onPress, testID }: { text: string; note?: string; onPress: () => void; testID: string }) {
+  const c = useColors();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={note ? `${text}, ${note}` : text} onPress={onPress}
+      style={({ pressed }) => [st.act, { backgroundColor: c.fill, borderColor: c.sep }, pressed && { opacity: 0.7 }]}>
+      <T v="body" style={{ flex: 1 }}>{text}</T>
+      {note ? <T v="footnote" color={c.fg2}>{note}</T> : null}
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
-  sep: { position: 'absolute', top: 0, left: 84, right: 0, height: StyleSheet.hairlineWidth },
-  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  dose: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 64 },
-  doseMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 64 },
-  time: { width: 56, minHeight: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  actions: { gap: 8, paddingBottom: 12, paddingHorizontal: 16 },
-  toast: { position: 'absolute', left: 16, right: 16, borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 12 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  doseRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dialMid: { position: 'absolute', top: 62, alignItems: 'center' },
+  alert: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg,
+    borderWidth: 1, backgroundColor: 'rgba(150,26,40,0.18)', borderColor: 'rgba(255,120,120,0.14)' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
+  time: { width: 46, alignItems: 'flex-start' },
+  empty: { alignItems: 'center', gap: 12, paddingTop: 80, paddingHorizontal: 12 },
+  toast: { position: 'absolute', left: 18, right: 18, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1,
+    borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, boxShadow: '0 16px 30px -12px rgba(0,0,0,0.9)' },
+  toastIc: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  scrim: { flex: 1, backgroundColor: 'rgba(5,2,2,0.6)' },
+  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 1, paddingHorizontal: 18, paddingTop: 8, gap: 10 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 6 },
+  act: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1 },
+  openLink: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
 });

@@ -2,7 +2,7 @@ context platform=android
 # Reminder presets come from Settings, not hard-coded: add 10:00 there, see it on the add form, then remove it.
 # Never saves a medicine, so the user's list is untouched.
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="doses-card"' 30000
+wait 'id="open-settings"' 30000
 wait 'id="open-settings"' 10000
 press 'id="open-settings"'
 wait 'id="settings-screen"' 10000
@@ -26,8 +26,8 @@ wait 'id="time-10:00"' 10000
 press 'id="nav-back"'
 wait 'id="nav-back"' 10000
 press 'id="nav-back"'
-wait 'label="Summary"' 10000
-press 'label="Summary"'
+wait 'label="Home"' 10000
+press 'label="Home"'
 wait 'id="open-settings"' 10000
 press 'id="open-settings"'
 wait 'id="settings-screen"' 10000
