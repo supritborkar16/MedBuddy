@@ -96,26 +96,6 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {data && !empty && missed.slice(0, 1).map((d) => (
-        <Card key={keyOf(d)} testID="missed-card">
-          <T v="caption" color={c.amber}>Not marked yet</T>
-          <Pressable testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
-            accessibilityLabel={`${d.brand_name}, due at ${d.time}, not marked yet. Show options`} style={st.doseRow}>
-            <MedToken id={d.medication_id} form={d.dosage_form} size={40} />
-            <View style={{ flex: 1 }}>
-              <T v="headline">{d.brand_name}</T>
-              <T v="footnote" color={c.fg2}>Due at <T v="mono" color={c.fg2}>{d.time}</T></T>
-            </View>
-          </Pressable>
-          <Button title="I took it" testID="missed-taken" onPress={() => log(d, 'taken')} />
-          <Button kind="plain" title="Skip today" testID="missed-skip" onPress={() => log(d, 'skipped')} />
-          <T v="footnote" color={c.fg2}>
-            {missed.length > 1 ? `${missed.length} doses missed today. ` : '1 dose missed today. '}
-            Not sure what to do about a late dose? Ask your doctor or pharmacist.
-          </T>
-        </Card>
-      ))}
-
       {data && !empty ? (
         <Card testID="doses-card" style={{ gap: 12 }}>
           <View style={st.cardTop}>
@@ -130,7 +110,7 @@ export default function HomeScreen() {
                 <T v="footnote" color={c.fg2}>doses taken today</T>
               </View>
               <T v="footnote" color={c.fg2} testID="next-dose">
-                {next ? `Next: ${next.brand_name} at ${next.time}` : data.total_today ? 'Nothing left for today.' : 'No doses scheduled today.'}
+                {next ? `Next: ${next.brand_name} at ${next.time}` : data.total_today ? (missed.length ? 'No upcoming doses.' : 'Nothing left for today.') : 'No doses scheduled today.'}
               </T>
             </View>
           ) : next ? (
@@ -152,12 +132,32 @@ export default function HomeScreen() {
             </>
           ) : (
             <View style={{ gap: 2 }} testID="next-dose">
-              <T v="title2">{data.total_today ? 'Nothing left for today' : 'No doses scheduled today'}</T>
+              <T v="title2">{data.total_today ? (missed.length ? 'No upcoming doses' : 'Nothing left for today') : 'No doses scheduled today'}</T>
               <T v="footnote" color={c.fg2}>{data.total_today ? `${taken} of ${data.total_today} doses taken.` : 'Add reminder times on a medicine’s page.'}</T>
             </View>
           )}
         </Card>
       ) : null}
+
+      {data && !empty && missed.slice(0, 1).map((d) => (
+        <Card key={keyOf(d)} testID="missed-card">
+          <T v="caption" color={c.amber}>Not marked yet</T>
+          <Pressable testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
+            accessibilityLabel={`${d.brand_name}, due at ${d.time}, not marked yet. Show options`} style={st.doseRow}>
+            <MedToken id={d.medication_id} form={d.dosage_form} size={40} />
+            <View style={{ flex: 1 }}>
+              <T v="headline">{d.brand_name}</T>
+              <T v="footnote" color={c.fg2}>Due at <T v="mono" color={c.fg2}>{d.time}</T></T>
+            </View>
+          </Pressable>
+          <Button title="I took it" testID="missed-taken" onPress={() => log(d, 'taken')} />
+          <Button kind="plain" title="Skip today" testID="missed-skip" onPress={() => log(d, 'skipped')} />
+          <T v="footnote" color={c.fg2}>
+            {missed.length > 1 ? `${missed.length} doses missed today. ` : '1 dose missed today. '}
+            Not sure what to do about a late dose? Ask your doctor or pharmacist.
+          </T>
+        </Card>
+      ))}
 
       {data?.batch_alerts.map((b) => (
         <Pressable key={b.medication_id} testID="pinned-batch" accessibilityRole="button" accessibilityLabel={`Batch alert, ${b.brand_name}`}

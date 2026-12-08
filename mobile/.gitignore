@@ -40,3 +40,5 @@ yarn-error.*
 /ios
 /android
 e2e/artifacts/
+
+modules/*/android/build

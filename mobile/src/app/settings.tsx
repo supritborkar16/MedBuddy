@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Card, Disclaimer, GroupLabel, Icon, IconBubble, IconName, Screen, Segmented, T, Chip } from '@/components/ui';
 import { PickerSheet, pad2, range } from '@/components/WheelPicker';
 import { API_URL, api } from '@/lib/api';
-import { syncReminders } from '@/lib/reminders';
+import { alarmModule, syncReminders } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
 import { radius, useColors } from '@/lib/theme';
 
@@ -39,6 +39,12 @@ export default function SettingsScreen() {
     syncReminders(); // re-reads the stored setting: schedules or clears every reminder
   }
 
+  async function setAlarm(on: boolean) {
+    tick();
+    await update({ alarm: on });
+    syncReminders();
+  }
+
   async function checkConnection() {
     setConn({ ok: true, text: 'Checking…' });
     const t0 = Date.now();
@@ -64,6 +70,20 @@ export default function SettingsScreen() {
         <SettingRow icon="notifications" title="Dose reminders" sub="A notification at each scheduled time"
           right={<Switch testID="setting-reminders" accessibilityLabel="Dose reminders" value={settings.reminders}
             onValueChange={setReminders} trackColor={{ true: c.red, false: c.fill2 }} thumbColor="#fff" />} />
+        {alarmModule ? (
+          <SettingRow icon="alarm" title="Ring like an alarm"
+            sub={alarmModule.canFullScreen() ? 'Loud and repeating on the alarm volume, until you answer it'
+              : 'Full-screen alarms are off for MedBuddy, so it rings as a banner.'}
+            right={<Switch testID="setting-alarm" accessibilityLabel="Ring like an alarm" value={settings.alarm}
+              disabled={!settings.reminders} onValueChange={setAlarm} trackColor={{ true: c.red, false: c.fill2 }} thumbColor="#fff" />}>
+            {alarmModule.canFullScreen() ? null : (
+              <Pressable testID="allow-full-screen" accessibilityRole="button" onPress={() => alarmModule!.openFullScreenSettings()}
+                style={({ pressed }) => [st.action, pressed && { opacity: 0.6 }]}>
+                <T v="headline" color={c.red2}>Allow full-screen alarms</T>
+              </Pressable>
+            )}
+          </SettingRow>
+        ) : null}
         <SettingRow icon="alarm" title="Remind me later" sub="How long “Remind me later” waits">
           <View style={st.segs} accessibilityRole="radiogroup">
             {SNOOZE.map((n) => {

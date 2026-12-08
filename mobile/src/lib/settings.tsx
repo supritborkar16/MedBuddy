@@ -8,6 +8,8 @@ export type Settings = {
   /** The colour picked for each medicine's token, by medication id (default: theme MED_COLORS by id). */
   medColors: Record<string, string>;
   reminders: boolean;
+  /** Ring like an alarm (loud, repeating, over the lock screen) instead of one notification. Needs the dev build. */
+  alarm: boolean;
   snoozeMinutes: number;
   haptics: boolean;
   /** Reminder-time chips offered when adding a medicine ("HH:MM", sorted). Suggestions only: nothing is pre-selected. */
@@ -17,7 +19,7 @@ export type Settings = {
 };
 
 export const DEFAULTS: Settings = {
-  look: 'glow', medColors: {}, reminders: true, snoozeMinutes: 10, haptics: true,
+  look: 'glow', medColors: {}, reminders: true, alarm: true, snoozeMinutes: 10, haptics: true,
   reminderPresets: ['08:00', '14:00', '21:00'], recentTimes: [],
 };
 export const RECENT_MAX = 4;

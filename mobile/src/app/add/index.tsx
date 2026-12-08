@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import { amount, radius, type, useColors } from '@/lib/theme';
 
 export default function AddSearch() {
   const c = useColors();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(useLocalSearchParams<{ q?: string }>().q ?? '');
   const [results, setResults] = useState<ProductMatch[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

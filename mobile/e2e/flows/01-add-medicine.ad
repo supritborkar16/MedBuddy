@@ -16,11 +16,8 @@ wait 'id="time-08:00"' 10000
 press 'id="time-08:00"'
 wait 'id="add-and-check"' 10000
 press 'id="add-and-check"'
-wait 'id="medication-screen"' 15000
-wait 'text="Ecosprin 75"' 10000
-press 'id="nav-back"'
+wait 'id="summary-screen"' 15000
+wait 'label="Medicines"' 10000
+press 'label="Medicines"'
 wait 'id="med-Ecosprin 75"' 10000
-wait 'label="Home"' 10000
-press 'label="Home"'
-wait 'id="summary-screen"' 10000
 close

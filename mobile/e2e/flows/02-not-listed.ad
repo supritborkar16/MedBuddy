@@ -21,8 +21,10 @@ wait 'id="confirm-ingredients"' 10000
 press 'id="confirm-ingredients"'
 wait 'id="add-and-check"' 10000
 press 'id="add-and-check"'
-wait 'id="medication-screen"' 15000
-wait 'text="Unverified · waiting for review"' 10000
-press 'id="nav-back"'
+wait 'id="summary-screen"' 15000
+wait 'label="Medicines"' 10000
+press 'label="Medicines"'
 wait 'id="med-Local Pain Balm"' 10000
+press 'id="med-Local Pain Balm"'
+wait 'text="Unverified · waiting for review"' 10000
 close

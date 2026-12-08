@@ -67,6 +67,23 @@ cd mobile && npm install && npx expo start             # then: npx tsc --noEmit 
 npm run e2e                                            # API must run with DATABASE_URL=...medbuddy_test
 ```
 
+## Dose alarms need the dev build (8 Dec 2026)
+
+Reminders ring like a clock alarm (alarm volume, looping until answered, full-screen over the lock screen) through the
+local native module `mobile/modules/medbuddy-alarm` (AlarmManager `setAlarmClock` + insistent full-screen notification
+opening `medbuddy://alarm` → `src/app/alarm.tsx`). Expo Go can't load it and falls back to one expo-notifications chime.
+Build the dev app (`com.medbuddy.app`) from a copy at `C:\mb`, because the spaced, long path breaks the NDK/CMake build:
+```
+robocopy mobile C:\mb /MIR /XD node_modules .expo artifacts C:\mb\android   # then: cd C:\mb && npm ci
+# once: New-Item -ItemType Junction C:\AndroidSdk -Target $env:LOCALAPPDATA\Android\Sdk  (SDK path without a space)
+$env:ANDROID_HOME="C:\AndroidSdk"; $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+$env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:\tmp\jdk"; cd C:\mb; npx expo prebuild -p android   # sdk.dir=C\:\AndroidSdk
+cd android; .\gradlew app:assembleDebug -PreactNativeArchitectures=x86_64     # ~15 min first time, then ~2 min
+```
+Install `C:\mb\android\app\build\outputs\apk\debug\app-debug.apk` with agent-device `install`; it loads JS from
+Metro in the normal `mobile` folder (entry `mobile/index.js`), so rebuild only when native code changes. Don't use
+`subst` (autolinking resolves real paths) and don't test alarms after agent-device `close` (a force-stop cancels them).
+
 ## Device testing: agent-device only
 
 Verify every UI change on the Android emulator with agent-device (MCP server in `.mcp.json`, CLI 0.21.x). Never fall
@@ -117,6 +134,8 @@ test-first on a branch, run pytest + tsc + lint, push, then comment the branch n
   parser) and fixes #13, #14, #15 (PR #16). Same day: pivot to a tracker. Checker moved to MedInt, migration `0007`
   dropped its tables, Safety tab removed (three tabs: Summary, Medicines, Timeline), adding a medicine opens its
   detail screen (PR #17, based on #16).
+- 8 Dec 2026: dose alarms (native module + dev build); search-to-add on Medicines; saving returns Home;
+  composition folds after confirming; progress card above the missed-dose card.
 - 8 Dec 2026: crimson dark redesign of the whole app (PR #19 spec): Home (next dose time / Today dial, dose sheet,
   missed-dose card), Medicines (search, Current / Past / Expiry), Timeline (crimson heat map, changes and visits),
   per-medicine colours, Settings Look (glow / flat). Avatar, name, light mode and time-move on Home removed.

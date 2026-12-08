@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Icon, LoadState, MedToken, Pill, Row, Screen, Segmented, T, useLoad } from '@/components/ui';
+import { Button, Card, Icon, IconBubble, LoadState, MedToken, Pill, Row, Screen, Segmented, T, useLoad } from '@/components/ui';
 import { Medication, api } from '@/lib/api';
 import { fmtDate, fmtExpiry, radius, type, useColors } from '@/lib/theme';
 
@@ -35,14 +35,18 @@ export default function MedicinesScreen() {
 
       {data && filter === 'current' && (
         <View>
-          {current.length === 0 ? <T v="callout" color={c.fg2} style={st.empty}>{q ? 'No medicine by that name.' : 'No current medicines.'}</T>
+          {current.length === 0 && !q ? <T v="callout" color={c.fg2} style={st.empty}>No current medicines.</T>
             : current.map((m, i) => (
-              <Row key={m.id} testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1}
+              <Row key={m.id} testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1 && !q.trim()}
                 label={m.product.brand_name} left={<MedToken id={m.id} form={m.product.dosage_form} size={40} />}
                 sub={m.times.length ? m.times.join(' · ') : 'When needed'}
                 right={m.batch_check.status === 'ALERT_FOUND' ? <Pill text="Batch alert" tone="red" /> : null}
                 onPress={() => router.push(`/medication/${m.id}`)} />
             ))}
+          {/* Add straight from the search: opens Add with the name already typed. */}
+          {q.trim() ? <Row testID="search-add" title={`Add “${q.trim()}”`} sub={current.length ? 'Not the one? Find it in the catalogue' : 'Not in your medicines. Find it in the catalogue'}
+            last label={`Add ${q.trim()}`} left={<IconBubble icon="add" color={c.red2} />}
+            onPress={() => router.push({ pathname: '/add', params: { q: q.trim() } })} /> : null}
         </View>
       )}
 

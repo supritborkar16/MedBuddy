@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  AlarmClock, Archive, Bell, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, CircleStop,
+  AlarmClock, Archive, Bell, CalendarClock, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleStop,
   Clock, FileText, FlaskConical, Hand, Hourglass, Info, Library, Plus, Search, Server, Settings as Gear, Share,
   ShieldAlert, Sparkles, Stethoscope, Store, Trash2, X,
 } from 'lucide-react-native';
@@ -20,7 +20,7 @@ import { CRIMSON, medColor, radius, space, type, useColors } from '@/lib/theme';
 /** Every icon in the app (Lucide line art). Add new ones here, nowhere else. */
 const ICONS = {
   'add': Plus, 'alarm': AlarmClock, 'alert-circle': CircleAlert, 'archive': Archive, 'batch-alert': ShieldAlert,
-  'calendar': CalendarDays, 'check': Check, 'chevron-back': ChevronLeft, 'chevron-forward': ChevronRight,
+  'calendar': CalendarDays, 'check': Check, 'chevron-back': ChevronLeft, 'chevron-down': ChevronDown, 'chevron-forward': ChevronRight, 'chevron-up': ChevronUp,
   'close': X, 'document-text': FileText, 'expiry': CalendarClock, 'flask': FlaskConical, 'hand': Hand,
   'hourglass': Hourglass, 'info': Info, 'library': Library, 'medkit': Stethoscope, 'notifications': Bell,
   'search': Search, 'server': Server, 'settings': Gear, 'share': Share, 'sparkles': Sparkles, 'stop': CircleStop,
