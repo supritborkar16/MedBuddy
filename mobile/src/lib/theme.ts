@@ -58,6 +58,12 @@ export const type = {
   monoBig: { fontFamily: font.monoMedium, fontSize: 15, lineHeight: 20, letterSpacing: -0.3 },
 } satisfies Record<string, TextStyle>;
 
+/** Settings → Text size: grow a text style's size and line height together (other spacing stays). */
+export function scaled(style: TextStyle, k: number): TextStyle {
+  if (k === 1) return style;
+  return { ...style, fontSize: style.fontSize && style.fontSize * k, lineHeight: style.lineHeight && style.lineHeight * k };
+}
+
 export const ALERT_LABEL = { NSQ: 'Not of standard quality', SPURIOUS: 'Spurious product', RECALL: 'Recalled' } as const;
 export const BATCH_LABEL = {
   ALERT_FOUND: 'Batch alert found',

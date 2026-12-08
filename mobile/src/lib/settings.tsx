@@ -12,10 +12,12 @@ export type Settings = {
   alarm: boolean;
   snoozeMinutes: number;
   haptics: boolean;
+  /** Settings → Text size: multiplies every font size in the app (1 = the design's sizes). */
+  textScale: number;
 };
 
 export const DEFAULTS: Settings = {
-  look: 'glow', medColors: {}, reminders: true, alarm: true, snoozeMinutes: 10, haptics: true,
+  look: 'glow', medColors: {}, reminders: true, alarm: true, snoozeMinutes: 10, haptics: true, textScale: 1,
 };
 const KEY = 'medbuddy.settings.v1';
 

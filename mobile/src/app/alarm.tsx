@@ -44,7 +44,7 @@ export default function AlarmScreen() {
     <Screen testID="alarm-screen" eyebrow="Dose alarm" title=" ">
       <View style={st.mid}>
         {a ? <MedToken id={a.medicationId} form={a.form} size={96} /> : null}
-        <T style={[type.hero, { color: c.fg, fontSize: 80, lineHeight: 86 }]} testID="alarm-time">{p.time ?? ''}</T>
+        <T fixed style={[type.hero, { color: c.fg, fontSize: 80, lineHeight: 86 }]} testID="alarm-time">{p.time ?? ''}</T>
         <T v="title2" style={{ textAlign: 'center' }}>{a ? `Time for ${a.title}` : 'Time for your medicine'}</T>
         {a?.body ? <T v="callout" color={c.fg2} style={{ textAlign: 'center' }}>{a.body}</T> : null}
       </View>

@@ -7,15 +7,15 @@ import {
 } from 'lucide-react-native';
 import { ReactNode, useCallback, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
-  TextInputProps, TextProps, View, ViewStyle,
+  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, PressableProps, RefreshControl, ScrollView, StyleProp,
+  StyleSheet, Text, TextInput, TextInputProps, TextProps, TextStyle, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useTabInset } from '@/components/TabBar';
 import { useSettings } from '@/lib/settings';
-import { CRIMSON, medColor, radius, space, type, useColors } from '@/lib/theme';
+import { CRIMSON, medColor, radius, scaled, space, type, useColors } from '@/lib/theme';
 
 /** Every icon in the app (Lucide line art). Add new ones here, nowhere else. */
 const ICONS = {
@@ -33,10 +33,42 @@ export function Icon({ name, size = 20, color, strokeWidth }: { name: IconName; 
   return <G size={size} color={color} strokeWidth={strokeWidth ?? 1.75} />;
 }
 
-/** Text in the type scale, so sizes never drift. */
-export function T({ v = 'body', color, style, ...p }: TextProps & { v?: keyof typeof type; color?: string }) {
+/** Text in the type scale, so sizes never drift. Grows with Settings → Text size unless fixed (grids, the alarm clock). */
+export function T({ v = 'body', color, style, fixed, ...p }: TextProps & { v?: keyof typeof type; color?: string; fixed?: boolean }) {
   const c = useColors();
-  return <Text {...p} style={[type[v], { color: color ?? c.fg }, style]} />;
+  const k = useSettings().settings.textScale;
+  const flat: TextStyle = StyleSheet.flatten([type[v], { color: color ?? c.fg }, style]) ?? {};
+  return <Text {...p} style={fixed ? flat : scaled(flat, k)} />;
+}
+
+// ---------- motion: native-driver only, so nothing runs on the JS thread per frame ----------
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Pressable that springs down a little while held. Static style only (no pressed callback): the dip is the feedback. */
+export function Tap({ style, dip = 0.97, onPressIn, onPressOut, ...p }: Omit<PressableProps, 'style'> & {
+  style?: StyleProp<ViewStyle>; dip?: number;
+}) {
+  const [v] = useState(() => new Animated.Value(0));
+  const go = (n: number) => Animated.spring(v, { toValue: n, useNativeDriver: true, speed: 40, bounciness: n ? 0 : 6 }).start();
+  const base = StyleSheet.flatten(style)?.opacity ?? 1;
+  return (
+    <AnimatedPressable {...p} onPressIn={(e) => { go(1); onPressIn?.(e); }} onPressOut={(e) => { go(0); onPressOut?.(e); }}
+      style={[style, {
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [Number(base), Number(base) * 0.85] }),
+        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, dip] }) }],
+      }]} />
+  );
+}
+
+/** Each time a screen gains focus its content fades in and rises 10 px (260 ms). */
+function useEntrance() {
+  const [v] = useState(() => new Animated.Value(0));
+  useFocusEffect(useCallback(() => {
+    v.setValue(0);
+    Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [v]));
+  return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] };
 }
 
 // ---------- dose token: the form's glyph on the colour picked for that medicine ----------
@@ -127,10 +159,10 @@ function Glow() {
 export function RoundButton({ icon, onPress, label, testID }: { icon: IconName; onPress: () => void; label: string; testID?: string }) {
   const c = useColors();
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}
-      style={({ pressed }) => [s.round, { backgroundColor: c.fill, borderColor: c.sep }, pressed && { opacity: 0.6 }]}>
+    <Tap testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} dip={0.9}
+      style={[s.round, { backgroundColor: c.fill, borderColor: c.sep }]}>
       <Icon name={icon} size={18} color={c.fg} />
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -143,13 +175,15 @@ export function Screen({ title, eyebrow, back, close, right, children, loading, 
   const c = useColors();
   const top = useSafeAreaInsets().top;
   const bottom = bottomSpace + useTabInset();
+  const enter = useEntrance();
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.bg }}>
       <Glow />
       <ScrollView testID={testID} style={{ flex: 1, marginTop: top }}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: space.sm, paddingBottom: bottom, gap: space.md }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: space.sm, paddingBottom: bottom }}
         keyboardShouldPersistTaps="handled" overScrollMode="never" bounces={!!onRefresh}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!loading} onRefresh={onRefresh} tintColor={c.fg2} colors={[c.red]} progressBackgroundColor={c.solid} /> : undefined}>
+        <Animated.View style={[{ gap: space.md }, enter]}>
         {(back || close || right) ? (
           <View style={s.navTop}>
             {back || close ? (
@@ -166,6 +200,7 @@ export function Screen({ title, eyebrow, back, close, right, children, loading, 
           </View>
         ) : null}
         {children}
+        </Animated.View>
       </ScrollView>
       {footer}
     </KeyboardAvoidingView>
@@ -189,8 +224,8 @@ export function Card({ children, style, onPress, testID, label }: {
   const c = useColors();
   const body = [s.card, { backgroundColor: c.card, borderColor: c.sep }, style];
   return onPress ? (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => [...body, pressed && { opacity: 0.75 }]}>{children}</Pressable>
+    <Tap testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} dip={0.98}
+      style={body}>{children}</Tap>
   ) : <View testID={testID} style={body}>{children}</View>;
 }
 
@@ -240,10 +275,10 @@ export function Button({ title, onPress, testID, kind = 'primary', disabled, bus
   const red = kind === 'primary' || kind === 'destructive';
   const fg = red ? '#FFFFFF' : kind === 'danger' ? c.red2 : c.fg;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title}
+    <Tap testID={testID} accessibilityRole="button" accessibilityLabel={title}
       accessibilityState={{ disabled: !!(disabled || busy) }} disabled={disabled || busy} onPress={onPress}
-      style={({ pressed }) => [s.button, small && s.buttonSmall, red ? { boxShadow: `0 8px 20px -8px ${c.glow}` } : { backgroundColor: c.fill, borderColor: c.sep, borderWidth: 1 },
-        { opacity: disabled ? 0.4 : pressed ? 0.8 : 1 }]}>
+      style={[s.button, small && s.buttonSmall, red ? { boxShadow: `0 8px 20px -8px ${c.glow}` } : { backgroundColor: c.fill, borderColor: c.sep, borderWidth: 1 },
+        { opacity: disabled ? 0.4 : 1 }]}>
       {red ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} /> : null}
       {busy ? <ActivityIndicator color={fg} /> : (
         <>
@@ -252,7 +287,7 @@ export function Button({ title, onPress, testID, kind = 'primary', disabled, bus
           <T v="headline" color={fg} numberOfLines={1} style={[{ flexShrink: 1, textAlign: 'center' }, small && { fontSize: 14 }]}>{title}</T>
         </>
       )}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -264,13 +299,12 @@ export function Chip({ text, on, onPress, testID, label, role = 'radio', icon, s
   const c = useColors();
   const fg = on ? c.fg : c.fg2;
   return (
-    <Pressable testID={testID} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
-      accessibilityLabel={label ?? text} onPress={onPress}
-      style={({ pressed }) => [s.chip, small && s.chipSmall, { backgroundColor: on ? c.fill2 : c.fill, borderColor: on ? c.edge : c.sep },
-        pressed && { opacity: 0.75 }]}>
+    <Tap testID={testID} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: on } : { checked: on }}
+      accessibilityLabel={label ?? text} onPress={onPress} dip={0.94}
+      style={[s.chip, small && s.chipSmall, { backgroundColor: on ? c.fill2 : c.fill, borderColor: on ? c.edge : c.sep }]}>
       {icon ? <Icon name={icon} size={16} color={on ? c.red2 : fg} /> : null}
       <T v={mono ? 'mono' : small ? 'footnote' : 'callout'} color={fg} numberOfLines={1} style={on && !mono && { fontFamily: type.headline.fontFamily }}>{text}</T>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -302,6 +336,7 @@ export function FieldLabel({ children }: { children: string }) {
 
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
   const c = useColors();
+  const k = useSettings().settings.textScale;
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel>{label}</FieldLabel>
@@ -309,7 +344,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
           Caller style is merged, never replaces ours: replacing it once left the text black on a dark screen. */}
       <View style={[s.inputBox, { backgroundColor: c.fill, borderColor: c.edge }]}>
         <TextInput accessibilityLabel={label} placeholderTextColor={c.fg3} selectionColor={c.red2} cursorColor={c.red2} {...props}
-          style={[s.input, type.body, { color: c.fg }, style]} />
+          style={[s.input, scaled(type.body, k), { color: c.fg }, style]} />
       </View>
     </View>
   );
@@ -363,7 +398,7 @@ const s = StyleSheet.create({
   groupLabel: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm, marginHorizontal: 2 },
   card: { borderRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, minHeight: 56 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 9, height: 24, alignSelf: 'flex-start' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 9, minHeight: 24, paddingVertical: 2, alignSelf: 'flex-start' },
   dot: { width: 6, height: 6, borderRadius: 3 },
   button: { borderRadius: radius.pill, paddingHorizontal: space.xl, minHeight: 50, flexDirection: 'row', gap: space.sm,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

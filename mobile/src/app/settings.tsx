@@ -10,6 +10,8 @@ import { useSettings } from '@/lib/settings';
 import { radius, useColors } from '@/lib/theme';
 
 const SNOOZE = [5, 10, 15, 30];
+/** Text size steps; 1.3 is the largest that keeps one-line buttons and the tab bar intact. */
+const TEXT_SIZES: [number, string][] = [[0.9, 'Small'], [1, 'Default'], [1.15, 'Large'], [1.3, 'Largest']];
 
 /** Built from what the server has actually imported (issue #14), not a fixed sentence. */
 function sourcesText(list: { source: string; version: string }[] | null) {
@@ -63,6 +65,13 @@ export default function SettingsScreen() {
         Each medicine has its own colour so you can tell them apart. Change it on the medicine’s page.
       </T>
 
+      <GroupLabel>Text size</GroupLabel>
+      <Segmented testID="text-size" value={String(settings.textScale)} onChange={(k) => { tick(); update({ textScale: Number(k) }); }}
+        options={TEXT_SIZES.map(([k, label]) => [String(k), label] as [string, string])} />
+      <T v="footnote" color={c.fg2} style={{ marginHorizontal: 2 }}>
+        Changes the size of all text in MedBuddy. Times on the alarm screen and the timeline grid stay the same.
+      </T>
+
       <GroupLabel>Reminders</GroupLabel>
       <Card style={st.group}>
         <SettingRow icon="notifications" title="Dose reminders" sub="A notification at each scheduled time"
@@ -87,7 +96,7 @@ export default function SettingsScreen() {
             {SNOOZE.map((n) => {
               const on = settings.snoozeMinutes === n;
               return (
-                <View key={n} style={{ flex: 1 }}>
+                <View key={n} style={{ flexGrow: 1, minWidth: 64 * settings.textScale }}>
                   <Chip testID={`snooze-${n}`} small text={`${n} min`} label={`${n} minutes`} on={on}
                     onPress={() => { tick(); update({ snoozeMinutes: n }); }} />
                 </View>
@@ -150,7 +159,7 @@ const st = StyleSheet.create({
   group: { paddingVertical: 0, gap: 0 },
   row: { paddingVertical: 12, gap: 10 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  segs: { flexDirection: 'row', gap: 8, paddingLeft: 52 },
+  segs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: 52 }, // wraps at large text sizes
   action: { minHeight: 48, justifyContent: 'center' },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: 52 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, borderWidth: 1, paddingLeft: 12, paddingRight: 6, minHeight: 32 },

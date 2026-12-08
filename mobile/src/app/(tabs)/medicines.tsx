@@ -5,13 +5,15 @@ import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
 import { Card, GroupLabel, Icon, IconBubble, LoadState, MedToken, Notice, Pill, Row, Screen, Segmented, T, Token, formOf, useLoad } from '@/components/ui';
 import { Medication, ProductMatch, api } from '@/lib/api';
+import { useSettings } from '@/lib/settings';
 import { setFlow } from '@/lib/store';
-import { amount, fmtDate, fmtExpiry, radius, type, useColors } from '@/lib/theme';
+import { amount, fmtDate, fmtExpiry, radius, scaled, type, useColors } from '@/lib/theme';
 
 type Filter = 'current' | 'past' | 'expiry';
 
 export default function MedicinesScreen() {
   const c = useColors();
+  const { textScale } = useSettings().settings;
   const { data, error, loading, reload } = useLoad(useCallback(() => api.medications('all'), []));
   const [filter, setFilter] = useState<Filter>('current');
   const [q, setQ] = useState('');
@@ -33,7 +35,7 @@ export default function MedicinesScreen() {
         <Icon name="search" size={18} color={c.fg2} />
         <TextInput ref={input} testID="medicines-search" accessibilityLabel="Search or add a medicine" placeholder="Search or add a medicine"
           placeholderTextColor={c.fg3} value={q} onChangeText={setQ} selectionColor={c.red2} cursorColor={c.red2}
-          autoCorrect={false} returnKeyType="search" style={[st.input, type.body, { color: c.fg }]} maxLength={100} />
+          autoCorrect={false} returnKeyType="search" style={[st.input, scaled(type.body, textScale), { color: c.fg }]} maxLength={100} />
         {catalogue.busy ? <ActivityIndicator color={c.red2} /> : null}
       </View>
       <Segmented testID="med-filter" value={filter} onChange={setFilter}
