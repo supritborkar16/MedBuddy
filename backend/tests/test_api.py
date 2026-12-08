@@ -69,6 +69,24 @@ def test_doses_taken_snoozed_missed(client, clock):
     assert s["adherence_7d"] == {"taken": 1, "due": 2, "percent": 50}
 
 
+def test_dose_taken_at_another_time(client, clock):
+    # Issue #22: "Taken at another time" stores when it was taken, and the dose says so.
+    clock("2026-12-03 07:00")
+    m = add(client, "Telma 40", times=["08:00"])
+    clock("2026-12-03 10:00")
+    at = "2026-12-03T08:00:00+05:30"
+    body = {"medication_id": m["id"], "scheduled_for": at, "status": "taken"}
+    r = client.post("/doses", json={**body, "taken_at": "2026-12-03T08:40:00+05:30"})
+    assert r.status_code == 200 and r.json()["status"] == "taken"
+    assert r.json()["taken_at"].startswith("2026-12-03T08:40")
+    assert client.get("/doses").json()[0]["taken_at"].startswith("2026-12-03T08:40")
+    # not in the future, and only for a taken dose
+    assert client.post("/doses", json={**body, "taken_at": "2026-12-03T11:00:00+05:30"}).status_code == 422
+    assert client.post("/doses", json={**body, "status": "skipped", "taken_at": "2026-12-03T08:40:00+05:30"}).status_code == 422
+    # without taken_at it's "now"
+    assert client.post("/doses", json=body).json()["taken_at"].startswith("2026-12-03T10:00")
+
+
 def test_expiry_and_stop_and_timeline(client, clock):
     clock("2026-12-01 07:00")
     m = add(client, "Dolo 650", times=["08:00"], batch_no="DL2411", expiry_date="2026-12-20")

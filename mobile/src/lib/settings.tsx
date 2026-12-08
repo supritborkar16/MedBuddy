@@ -12,27 +12,11 @@ export type Settings = {
   alarm: boolean;
   snoozeMinutes: number;
   haptics: boolean;
-  /** Reminder-time chips offered when adding a medicine ("HH:MM", sorted). Suggestions only: nothing is pre-selected. */
-  reminderPresets: string[];
-  /** Times picked with "Other time", newest first, at most RECENT_MAX; shown as extra chips until removed. */
-  recentTimes: string[];
 };
 
 export const DEFAULTS: Settings = {
   look: 'glow', medColors: {}, reminders: true, alarm: true, snoozeMinutes: 10, haptics: true,
-  reminderPresets: ['08:00', '14:00', '21:00'], recentTimes: [],
 };
-export const RECENT_MAX = 4;
-
-/** Chips for the add form: presets + recently used + this medicine's own times, unique and sorted. */
-export function timeChips(s: Settings, own: string[]) {
-  return [...new Set([...s.reminderPresets, ...s.recentTimes, ...own])].sort();
-}
-
-/** Remember a custom time (unless it already is a preset), newest first, capped. */
-export function withRecent(s: Settings, t: string): string[] {
-  return s.reminderPresets.includes(t) ? s.recentTimes : [t, ...s.recentTimes.filter((x) => x !== t)].slice(0, RECENT_MAX);
-}
 const KEY = 'medbuddy.settings.v1';
 
 /** Read outside React (reminders.ts). Bad or missing JSON falls back to the defaults. */

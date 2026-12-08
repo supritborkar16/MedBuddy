@@ -44,7 +44,8 @@ def doses(db: Session, start: date, end: date, meds: list[Medication] | None = N
                                                           for pi in m.product.ingredients),
                             "scheduled_for": at.isoformat(), "time": hhmm, "status": status,
                             "snoozed_until": log.snoozed_until.astimezone(TZ).isoformat()
-                            if log and log.snoozed_until else None})
+                            if log and log.snoozed_until else None,
+                            "taken_at": log.logged_at.astimezone(TZ).isoformat() if status == "taken" else None})
         d += timedelta(days=1)
     return sorted(out, key=lambda x: (x["scheduled_for"], x["brand_name"]))
 

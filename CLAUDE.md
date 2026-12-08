@@ -5,8 +5,7 @@ track batch numbers and expiry. Single user, no auth, non-commercial. It started
 (IIIT Hyderabad CIE + Apollo Research and Innovations + THIT). The developer works on **Windows**.
 
 Planning lives in Notion: "Healthcare Technology — Product Ideas & Opportunity Backlog" (sections 1A MedBuddy and
-1B MedInt), "MedBuddy — Implementation & Planning" (still describes the old plan with the checker) and
-"Claude's MedBuddy Output".
+1B MedInt) and "Claude's MedBuddy Output".
 
 ## Where MedBuddy is headed
 
@@ -26,8 +25,6 @@ Next, in order (ask before starting each one):
 - No prescription scanner/OCR and no caregiver alerts. Medicines are entered manually.
 - No interaction or duplicate-ingredient checks in MedBuddy, not even "simple" ones. If a user should see one later,
   it comes from MedInt after a clinician has reviewed its rules.
-- No scraping Tata 1mg or any pharmacy site, not even names (their terms forbid it). The catalogue is the open
-  dataset below plus "Not listed".
 - Stays non-commercial. Flag any idea (ads, paid tier) that would change that.
 - Decision support only: never tell users to start, stop or change a medicine; say "consult your doctor or pharmacist".
 - Never guess what a medicine contains. Fuzzy matches are suggestions the user confirms. Don't merge different salts,
@@ -42,6 +39,7 @@ Next, in order (ask before starting each one):
   form's glyph on a colour the user picks, with the time always written beside it.
   The app is built on it (8 Dec 2026): tokens and fonts in `lib/theme.ts`, parts in `components/ui.tsx`
   (`Token`/`MedToken` dose tokens, `Segmented`, `Pill` tones), nav bar `components/TabBar.tsx`. Dark only.
+  There is no Add button: medicines are added from the Medicines search (`search-add.html`, 9 Dec 2026).
 
 Checked by `backend/tests/test_repo_rules.py` (so not repeated here): no "safe"/"safety" wording, no checker code, the
 three batch outcomes match between API and app, every interactive element has a `testID`, `.ad` flows wait before
@@ -51,7 +49,8 @@ each press/fill. `npm run e2e` refuses to reset anything but a `*test*` database
 
 `indian_medicine_data.csv` (~254k rows, github.com/junioralive/Indian-Medicine-Dataset, unclear licence, has errors)
 in `data/raw/india_medicines/`, imported by `app/catalogue.py` as 243,537 UNVERIFIED products. It keeps at most two
-composition parts, so 3+-drug products are cut short. The seed (`app/seed.py`) holds 55 molecules, 20 herbs, ~80 brands
+composition parts, so 3+-drug products are cut short. A larger catalogue (~182k products, mostly scraped from 1mg) is in
+Supabase project `lrordyuqvuzchryvagel`; it is not wired into the app yet. The seed (`app/seed.py`) holds 55 molecules, 20 herbs, ~80 brands
 and 9 classical formulations, all unverified until a pharmacist checks them. Batch alerts in the seed are SYNTHETIC.
 
 ## Run (Windows, repo root, one terminal each)
@@ -123,23 +122,3 @@ test-first on a branch, run pytest + tsc + lint, push, then comment the branch n
   action. **Never use the Chrome extension for GitHub.** No doc files for evidence; screenshots go on `qa-evidence`.
 - Keep steps few: batch actions, no wait/poll loops, and say what extra verification costs before doing it.
 - Don't commit, push, merge or close issues without the user's yes.
-
-## History
-
-- 3 Dec 2026: phases 1–5 built (catalogue + matcher, manual entry with "Not listed", schedules and reminders,
-  timeline + health journal, batch/expiry); India catalogue imported; Paper & Glass applied app-wide (floating glass
-  tab bar, 3D tab icons, wheel pickers, Settings); batch alerts; delete with confirmation; themed confirm sheet;
-  reminder presets.
-- 4 Dec 2026: interaction tracker upgrade (DDInter import, citations, "reviewed with my doctor", composition
-  parser) and fixes #13, #14, #15 (PR #16). Same day: pivot to a tracker. Checker moved to MedInt, migration `0007`
-  dropped its tables, Safety tab removed (three tabs: Summary, Medicines, Timeline), adding a medicine opens its
-  detail screen (PR #17, based on #16).
-- 8 Dec 2026: dose alarms (native module + dev build); search-to-add on Medicines; saving returns Home;
-  composition folds after confirming; progress card above the missed-dose card.
-- 8 Dec 2026: crimson dark redesign of the whole app (PR #19 spec): Home (next dose time / Today dial, dose sheet,
-  missed-dose card), Medicines (search, Current / Past / Expiry), Timeline (crimson heat map, changes and visits),
-  per-medicine colours, Settings Look (glow / flat). Avatar, name, light mode and time-move on Home removed.
-- 7 Dec 2026: PR #17 merged into `main` (includes #16). QA handed to OpenCode via GitHub issues (`AGENTS.md`).
-- 6 Dec 2026: CLAUDE.md rewritten; rules that code can check moved into `test_repo_rules.py`. Checker leftovers
-  removed: migration `0008` drops `drug_class`, `ingredient_class`, `external_id`; seed has no drug classes; DDInter
-  mapping, the Safety tab's shield icon and unused icons deleted.

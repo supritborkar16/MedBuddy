@@ -219,6 +219,7 @@ class DoseIn(BaseModel):
     scheduled_for: datetime
     status: Literal["taken", "skipped", "snoozed"]
     snooze_minutes: int = Field(10, ge=1, le=120)
+    taken_at: datetime | None = None  # "Taken at another time"; defaults to now
 
 
 @app.post("/doses")
@@ -234,7 +235,11 @@ def dose_log(db: DB, body: DoseIn):
         DoseLog(medication_id=m.id, scheduled_for=at)
     log.status = body.status
     log.snoozed_until = schedule.now() + timedelta(minutes=body.snooze_minutes) if body.status == "snoozed" else None
-    log.logged_at = schedule.now()
+    taken_at = body.taken_at and (body.taken_at.astimezone(schedule.TZ) if body.taken_at.tzinfo else
+                                  body.taken_at.replace(tzinfo=schedule.TZ))
+    if taken_at and (body.status != "taken" or taken_at > schedule.now()):
+        raise HTTPException(422, "A taken time must be for a taken dose and not in the future")
+    log.logged_at = taken_at or schedule.now()
     db.add(log)
     db.commit()
     return next(x for x in schedule.doses(db, at.date(), at.date(), [m]) if x["scheduled_for"] == at.isoformat())

@@ -5,10 +5,8 @@ context platform=android
 open host.exp.exponent ${APP_URL} --relaunch
 wait 'label="Medicines"' 30000
 press 'label="Medicines"'
-wait 'id="add-medicine"' 10000
-press 'id="add-medicine"'
-wait 'id="search-input"' 10000
-fill 'id="search-input"' "AKT-4"
+wait 'id="medicines-search"' 10000
+fill 'id="medicines-search"' "AKT-4"
 wait 'label="AKT-4 Kit, kit"' 10000
 press 'label="AKT-4 Kit, kit"'
 wait 'id="confirm-ingredients"' 10000
