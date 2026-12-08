@@ -35,11 +35,11 @@ Next, in order (ask before starting each one):
 - A batch alert must come from a stored, sourced record (source, record ID, dataset version). An LLM never decides an
   alert exists. Synthetic data only, no real patient data.
 - UI follows the approved "crimson dark" design system in `design/redesign/` (8 Dec 2026; Paper & Glass is retired):
-  `app.html` is the spec and mockup board, `screens.html` the screens as live HTML, `mb-app*.css` the tokens. Warm
+  `app.html` is the spec and mockup board, `mb-app*.css` the tokens, `index.html` the showcase site (`assets/` is its
+  runtime). Open the pages through a local server (`npx serve design/redesign`), not `file://`. Warm
   near-black with a soft glow (flat in Settings), crimson only where you act, amber for running out or late, mint for
   taken; crimson-capsule nav bar with three tabs (Home, Medicines, Timeline) and no plus button; dose tokens are the
-  form's glyph on a colour the user picks, with the time always written beside it. Edit `*.src.html`/`screens.html`,
-  then `node build.mjs`; `index.html` (the showcase site) also needs the taste skill's `assets/` copied in (ignored).
+  form's glyph on a colour the user picks, with the time always written beside it.
   Change app code for design only when asked.
 
 Checked by `backend/tests/test_repo_rules.py` (so not repeated here): no "safe"/"safety" wording, no checker code, the
