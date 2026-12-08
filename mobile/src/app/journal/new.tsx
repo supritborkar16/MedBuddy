@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Chip, Field, FieldLabel, Icon, IconName, Notice, Screen, T } from '@/components/ui';
-import { PickerSheet, TimePreview, pad2, range } from '@/components/WheelPicker';
+import { PickerSheet, pad2, range } from '@/components/WheelPicker';
 import { JournalKind, api } from '@/lib/api';
-import { MONTHS, elevation, fmtDate, lastDayOfMonth, radius, useColors } from '@/lib/theme';
+import { MONTHS, fmtDate, lastDayOfMonth, radius, useColors } from '@/lib/theme';
 
 const KINDS: [JournalKind, string, IconName, string][] = [
   ['visit', 'Doctor visit', 'medkit', 'e.g. Dr. S. Mehta · General physician'],
@@ -20,7 +20,6 @@ function today() {
 }
 
 export default function NewJournalEvent() {
-  const c = useColors();
   const [kind, setKind] = useState<JournalKind>('visit');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(today());
@@ -47,7 +46,7 @@ export default function NewJournalEvent() {
 
   const [y, m, d] = date.split('-');
   return (
-    <Screen testID="journal-new-screen" back="Timeline" title="New Event">
+    <Screen testID="journal-new-screen" back="Timeline" title={KINDS.find(([k]) => k === kind)![1]}>
       <Notice text="For your own record and to show your doctor. MedBuddy does not read or interpret what you write here." />
       <View style={s.kinds} accessibilityRole="radiogroup">
         {KINDS.map(([k, label, icon]) => {
@@ -60,16 +59,16 @@ export default function NewJournalEvent() {
       <Field label="Title" value={title} onChangeText={setTitle} testID="field-title" maxLength={200}
         placeholder={KINDS.find(([k]) => k === kind)![3]} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Select label="Date" value={date === today() ? 'Today' : fmtDate(date)} testID="field-date" onPress={() => setPicker('date')} icon="calendar-outline" />
-        <Select label="Time (optional)" value={time ?? 'Add'} muted={!time} testID="field-time" onPress={() => setPicker('time')} icon="time-outline" />
+        <Select label="Date" value={date === today() ? 'Today' : fmtDate(date)} testID="field-date" onPress={() => setPicker('date')} icon="calendar" />
+        <Select label="Time (optional)" value={time ?? 'Add'} muted={!time} testID="field-time" onPress={() => setPicker('time')} icon="time" />
       </View>
       <Field label="Place (optional)" value={place} onChangeText={setPlace} testID="field-place" maxLength={200} placeholder="Clinic, lab or pharmacy" />
       <Field label="Notes (optional)" value={details} onChangeText={setDetails} testID="field-details" maxLength={2000} multiline
         placeholder="Diagnosis, results, what was prescribed…" style={{ minHeight: 90, textAlignVertical: 'top' }} />
       {error ? <Notice tone="error" text={error} /> : null}
-      <Button title="Save to Timeline" testID="journal-save" busy={busy} disabled={!title.trim()} onPress={save} />
+      <Button title="Save" testID="journal-save" busy={busy} disabled={!title.trim()} onPress={save} />
 
-      <PickerSheet visible={picker === 'date'} testID="date-picker" title="Date" icon="calendar" accent={c.taupe}
+      <PickerSheet visible={picker === 'date'} testID="date-picker" title="Date"
         columns={[
           { key: 'day', label: 'Day', options: range(1, 31).map((n) => ({ label: String(n), value: pad2(n) })) },
           { key: 'month', label: 'Month', flex: 1.3, options: MONTHS.map((n, i) => ({ label: n, value: pad2(i + 1) })) },
@@ -80,8 +79,7 @@ export default function NewJournalEvent() {
           setPicker(null);
           setDate(`${yy}-${mm}-${pad2(Math.min(Number(dd), lastDayOfMonth(Number(yy), Number(mm))))}`);
         }} />
-      <PickerSheet visible={picker === 'time'} testID="event-time-picker" title="Time" icon="time" accent={c.taupe}
-        preview={([h, m]) => <TimePreview hh={h} mm={m} kind="event" />}
+      <PickerSheet visible={picker === 'time'} testID="event-time-picker" title="Time"
         columns={[
           { key: 'hour', label: 'Hour', options: range(0, 23).map((n) => ({ label: pad2(n), value: pad2(n) })) },
           { key: 'minute', label: 'Minute', options: range(0, 59).map((n) => ({ label: pad2(n), value: pad2(n) })) },
@@ -101,9 +99,9 @@ function Select({ label, value, onPress, testID, icon, muted }: {
     <View style={{ flex: 1, gap: 6 }}>
       <FieldLabel>{label}</FieldLabel>
       <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${label}, ${value}`} onPress={onPress}
-        style={[s.select, { backgroundColor: c.card }, elevation(c)]}>
+        style={[s.select, { backgroundColor: c.fill, borderColor: c.edge }]}>
         <Icon name={icon} size={18} color={c.fg2} />
-        <T color={muted ? c.fg3 : c.fg}>{value}</T>
+        <T v={muted ? 'body' : 'mono'} color={muted ? c.fg3 : c.fg}>{value}</T>
       </Pressable>
     </View>
   );
@@ -111,5 +109,5 @@ function Select({ label, value, onPress, testID, icon, muted }: {
 
 const s = StyleSheet.create({
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  select: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 50 },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, minHeight: 50 },
 });

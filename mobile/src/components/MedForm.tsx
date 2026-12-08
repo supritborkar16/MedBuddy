@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { timeChips, useSettings, withRecent } from '@/lib/settings';
-import { MONTHS, elevation, fmtExpiry, lastDayOfMonth, radius, useColors } from '@/lib/theme';
+import { MONTHS, fmtExpiry, lastDayOfMonth, radius, useColors } from '@/lib/theme';
 
 import { Chip, Field, FieldLabel, Icon, T } from './ui';
-import { ExpiryPreview, PickerSheet, TimePreview, pad2, range } from './WheelPicker';
+import { PickerSheet, pad2, range } from './WheelPicker';
 
 /** expiry_date: '' | 'YYYY-MM' (month and year only, as most packs print) | 'YYYY-MM-DD'. */
 export type MedFormValue = { dose_text: string; times: string[]; batch_no: string; expiry_date: string };
@@ -62,9 +62,9 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
               on={value.times.includes(t)} onPress={() => toggle(t)} />
           ))}
           <Pressable testID="add-time" accessibilityRole="button" accessibilityLabel="Add another reminder time"
-            onPress={() => setPicker('time')} style={[s.addChip, { borderColor: c.fg3 }]}>
-            <Icon name="add" size={18} color={c.fg} />
-            <T v="subhead">Other time</T>
+            onPress={() => setPicker('time')} style={[s.addChip, { borderColor: c.edge }]}>
+            <Icon name="add" size={18} color={c.red2} />
+            <T v="callout">Other time</T>
           </Pressable>
         </View>
       </View>
@@ -76,17 +76,16 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
         <FieldLabel>Expiry date (optional)</FieldLabel>
         <Pressable testID="field-expiry" accessibilityRole="button"
           accessibilityLabel={`Expiry date, ${value.expiry_date ? fmtExpiry(expiryIso(value.expiry_date)!) : 'not set'}`}
-          onPress={() => setPicker('expiry')} style={[s.select, { backgroundColor: c.card }, elevation(c)]}>
+          onPress={() => setPicker('expiry')} style={[s.select, { backgroundColor: c.fill, borderColor: c.edge }]}>
           <Icon name="expiry" size={20} color={c.fg2} />
-          <T style={{ flex: 1 }} color={value.expiry_date ? c.fg : c.fg3}>
+          <T v={value.expiry_date ? 'mono' : 'body'} style={{ flex: 1 }} color={value.expiry_date ? c.fg : c.fg3}>
             {value.expiry_date ? fmtExpiry(expiryIso(value.expiry_date)!) : 'Month and year from the pack'}
           </T>
           <Icon name="chevron-forward" size={18} color={c.fg3} />
         </Pressable>
       </View>
 
-      <PickerSheet visible={picker === 'time'} testID="time-picker" title="Reminder time" icon="alarm" accent={c.indigo}
-        preview={([h, m]) => <TimePreview hh={h} mm={m} />}
+      <PickerSheet visible={picker === 'time'} testID="time-picker" title="Reminder time"
         columns={[{ key: 'hour', label: 'Hour', options: HOURS }, { key: 'minute', label: 'Minute', options: MINUTES }]}
         value={['09', '00']} onCancel={() => setPicker(null)}
         onDone={([h, m]) => {
@@ -96,8 +95,7 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
           update({ recentTimes: withRecent(settings, t) }); // offered as a chip next time
         }} />
 
-      <PickerSheet visible={picker === 'expiry'} testID="expiry-picker" title="Expiry date" icon="hourglass" accent={c.orange}
-        preview={([m, y, d]) => <ExpiryPreview y={y} m={m} d={d} />}
+      <PickerSheet visible={picker === 'expiry'} testID="expiry-picker" title="Expiry date"
         note="Most packs print only the month and year (EXP 03/2028). Leave the day as “—” and MedBuddy counts the medicine as expiring at the end of that month."
         columns={[
           { key: 'month', label: 'Month', flex: 1.2, options: MONTHS.map((n, i) => ({ label: n, value: pad2(i + 1) })) },
@@ -120,5 +118,5 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   addChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.pill,
     paddingHorizontal: 14, minHeight: 40 },
-  select: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 50 },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, minHeight: 50 },
 });

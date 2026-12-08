@@ -40,7 +40,8 @@ Next, in order (ask before starting each one):
   near-black with a soft glow (flat in Settings), crimson only where you act, amber for running out or late, mint for
   taken; crimson-capsule nav bar with three tabs (Home, Medicines, Timeline) and no plus button; dose tokens are the
   form's glyph on a colour the user picks, with the time always written beside it.
-  Change app code for design only when asked.
+  The app is built on it (8 Dec 2026): tokens and fonts in `lib/theme.ts`, parts in `components/ui.tsx`
+  (`Token`/`MedToken` dose tokens, `Segmented`, `Pill` tones), nav bar `components/TabBar.tsx`. Dark only.
 
 Checked by `backend/tests/test_repo_rules.py` (so not repeated here): no "safe"/"safety" wording, no checker code, the
 three batch outcomes match between API and app, every interactive element has a `testID`, `.ad` flows wait before
@@ -116,6 +117,9 @@ test-first on a branch, run pytest + tsc + lint, push, then comment the branch n
   parser) and fixes #13, #14, #15 (PR #16). Same day: pivot to a tracker. Checker moved to MedInt, migration `0007`
   dropped its tables, Safety tab removed (three tabs: Summary, Medicines, Timeline), adding a medicine opens its
   detail screen (PR #17, based on #16).
+- 8 Dec 2026: crimson dark redesign of the whole app (PR #19 spec): Home (next dose time / Today dial, dose sheet,
+  missed-dose card), Medicines (search, Current / Past / Expiry), Timeline (crimson heat map, changes and visits),
+  per-medicine colours, Settings Look (glow / flat). Avatar, name, light mode and time-move on Home removed.
 - 7 Dec 2026: PR #17 merged into `main` (includes #16). QA handed to OpenCode via GitHub issues (`AGENTS.md`).
 - 6 Dec 2026: CLAUDE.md rewritten; rules that code can check moved into `test_repo_rules.py`. Checker leftovers
   removed: migration `0008` drops `drug_class`, `ingredient_class`, `external_id`; seed has no drug classes; DDInter

@@ -96,7 +96,7 @@ export type MedicationInput = {
 
 export type DoseStatus = 'pending' | 'taken' | 'skipped' | 'snoozed' | 'missed';
 export type Dose = {
-  medication_id: number; brand_name: string; dose_text: string | null; ingredients_text: string;
+  medication_id: number; brand_name: string; dosage_form: string; dose_text: string | null; ingredients_text: string;
   scheduled_for: string; time: string; status: DoseStatus; snoozed_until: string | null;
 };
 export type Adherence = { taken: number; due: number; percent: number | null };

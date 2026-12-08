@@ -1,0 +1,92 @@
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
+import { createContext, ReactNode, useContext } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import { useSettings } from '@/lib/settings';
+import { CRIMSON, radius, useColors } from '@/lib/theme';
+
+import { T } from './ui';
+
+export const BAR_HEIGHT = 64;
+
+/** Space a tab screen leaves at the bottom so the floating bar never covers its last row (0 outside the tabs). */
+const InsetCtx = createContext(0);
+export const useTabInset = () => useContext(InsetCtx);
+
+export function TabInsetProvider({ children }: { children: ReactNode }) {
+  const bottom = useSafeAreaInsets().bottom;
+  return <InsetCtx.Provider value={BAR_HEIGHT + Math.max(bottom, 14) + 12}>{children}</InsetCtx.Provider>;
+}
+
+/** Home, a medicine bottle, a calendar (design/redesign: the nav bar's three tabs). 24 grid, stroke 1.6. */
+function Glyph({ name, color }: { name: string; color: string }) {
+  const p = { stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      {name === 'index' ? <Path {...p} d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" /> : null}
+      {name === 'medicines' ? (
+        <>
+          <Rect {...p} x="6.5" y="3.5" width="11" height="3.5" rx="1" />
+          <Path {...p} d="M7.5 7h9v12a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2z" />
+          <Path {...p} d="M12 11.5v5M9.5 14h5" />
+        </>
+      ) : null}
+      {name === 'timeline' ? (
+        <>
+          <Rect {...p} x="4" y="5" width="16" height="15" rx="3" />
+          <Path {...p} d="M4 10h16M8.5 3v4M15.5 3v4" />
+          <Path {...p} strokeWidth={2.4} d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+        </>
+      ) : null}
+    </Svg>
+  );
+}
+
+/** Floating dark capsule; the active tab grows into a solid crimson capsule with its label. No plus button: Add lives
+ * in the Medicines header and on an empty Home. */
+export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+  const c = useColors();
+  const bottom = Math.max(useSafeAreaInsets().bottom, 14);
+  const { settings } = useSettings();
+  return (
+    <View pointerEvents="box-none" style={[st.wrap, { bottom }]}>
+      <View style={[st.bar, { borderColor: c.edge }]}>
+        {state.routes.map((route, i) => {
+          const { options } = descriptors[route.key];
+          const on = state.index === i;
+          const title = (options.title ?? route.name) as string;
+          const press = () => {
+            const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!on && !e.defaultPrevented) {
+              if (settings.haptics) Haptics.selectionAsync().catch(() => {});
+              navigateToTab(route.key);
+            }
+          };
+          return (
+            <Pressable key={route.key} testID={options.tabBarButtonTestID} accessibilityRole="tab"
+              accessibilityState={{ selected: on }} accessibilityLabel={title} onPress={press}
+              style={({ pressed }) => [st.tab, on && st.tabOn, on && { boxShadow: `0 8px 20px -8px ${c.glow}` },
+                pressed && { opacity: 0.8 }]}>
+              {on ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} /> : null}
+              <Glyph name={route.name} color={on ? '#FFFFFF' : c.fg2} />
+              {on ? <T v="headline" color="#FFFFFF" numberOfLines={1}>{title}</T> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  wrap: { position: 'absolute', left: 18, right: 18 },
+  bar: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6,
+    backgroundColor: 'rgba(30,20,20,0.96)', borderWidth: 1, boxShadow: '0 14px 30px -12px rgba(0,0,0,0.9)' },
+  tab: { flex: 1, height: '100%', flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center',
+    borderRadius: radius.pill, overflow: 'hidden' },
+  tabOn: { flex: 2 },
+});

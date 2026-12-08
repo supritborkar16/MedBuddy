@@ -4,9 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, space, useColors } from '@/lib/theme';
 
-import { Badge, Button, IconName, T } from './ui';
+import { Button, IconBubble, IconName, T } from './ui';
 
-/** A themed replacement for Alert.alert (design/medbuddy-style.md): bottom sheet, red destructive action. */
+/** A themed replacement for Alert.alert: bottom sheet, crimson destructive action. */
 export type Ask = {
   title: string; message?: string; confirm?: string; destructive?: boolean; icon?: IconName;
   /** null hides Cancel (an error notice with a single OK). */
@@ -37,10 +37,10 @@ function Sheet({ ask, onClose }: { ask: Ask; onClose: (ok: boolean) => void }) {
   const bottom = useSafeAreaInsets().bottom;
   const cancel = ask.cancel === undefined ? 'Cancel' : ask.cancel;
   return (
-    <View testID="confirm-sheet" accessibilityViewIsModal style={[st.sheet, { backgroundColor: c.card, paddingBottom: bottom + space.lg }]}>
-      <View style={[st.grabber, { backgroundColor: c.fg3 }]} />
+    <View testID="confirm-sheet" accessibilityViewIsModal style={[st.sheet, { backgroundColor: c.sheet, borderColor: c.edge, paddingBottom: bottom + space.lg }]}>
+      <View style={[st.grabber, { backgroundColor: c.edge }]} />
       <View style={st.head}>
-        <Badge icon={ask.icon ?? (ask.destructive ? 'trash' : 'information-circle')} color={ask.destructive ? c.red : c.indigo} size={44} />
+        <IconBubble icon={ask.icon ?? (ask.destructive ? 'trash' : 'info')} color={ask.destructive ? c.red2 : c.fg2} />
         <View style={{ flex: 1, gap: 4 }}>
           <T v="title2" accessibilityRole="header">{ask.title}</T>
           {ask.message ? <T v="callout" color={c.fg2}>{ask.message}</T> : null}
@@ -56,8 +56,8 @@ function Sheet({ ask, onClose }: { ask: Ask; onClose: (ok: boolean) => void }) {
 }
 
 const st = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: radius.bar, borderTopRightRadius: radius.bar, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
-  grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, opacity: 0.6 },
+  scrim: { flex: 1, backgroundColor: 'rgba(5,2,2,0.6)' },
+  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 1, paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
   head: { flexDirection: 'row', gap: 14, alignItems: 'flex-start', paddingTop: space.sm },
 });

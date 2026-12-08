@@ -1,20 +1,17 @@
 import { Tabs } from 'expo-router';
-import { useState } from 'react';
 
-import { GlassProvider, GlassTabBar, Target } from '@/components/GlassTabBar';
+import { TabBar, TabInsetProvider } from '@/components/TabBar';
 
-// Floating glass tab bar (components/GlassTabBar); icons and tab colours live in TAB_META there.
-const TABS = [['index', 'Summary'], ['medicines', 'Medicines'], ['timeline', 'Timeline']];
+const TABS = [['index', 'Home'], ['medicines', 'Medicines'], ['timeline', 'Timeline']];
 
 export default function TabLayout() {
-  const [target, setTarget] = useState<Target | null>(null);
   return (
-    <GlassProvider setTarget={setTarget}>
-      <Tabs screenOptions={{ headerShown: false }} tabBar={(p) => <GlassTabBar {...p} target={target} />}>
+    <TabInsetProvider>
+      <Tabs screenOptions={{ headerShown: false }} tabBar={(p) => <TabBar {...p} />}>
         {TABS.map(([name, title]) => (
           <Tabs.Screen key={name} name={name} options={{ title, tabBarButtonTestID: `tab-${title.toLowerCase()}` }} />
         ))}
       </Tabs>
-    </GlassProvider>
+    </TabInsetProvider>
   );
 }

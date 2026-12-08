@@ -54,8 +54,8 @@ export default function Confirm() {
       <GroupLabel>{fromCatalogue ? 'Composition listed online' : unverified ? 'Composition you entered' : 'Confirm ingredients'}</GroupLabel>
       <Card style={{ paddingVertical: 12, gap: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-          <T v="subhead" style={{ flex: 1 }}>{p.brand_name}</T>
-          {unverified ? <Pill text="Unverified" color={c.gray} soft={c.graySoft} /> : <Pill text="Verified" color={c.green} soft={c.greenSoft} />}
+          <T v="headline" style={{ flex: 1 }}>{p.brand_name}</T>
+          {unverified ? <Pill text="Unverified" /> : <Pill text="Verified" tone="mint" />}
         </View>
         {unverified ? <T v="callout" style={{ paddingVertical: 9 }}>{p.composition_text}</T>
           : p.ingredients.map((i, n) => (
@@ -64,7 +64,7 @@ export default function Confirm() {
                 {cap(i.name)}{i.part_used || i.system !== 'allopathic'
                   ? <T v="callout" color={c.fg2}> · {[i.system !== 'allopathic' ? cap(i.system) : null, i.part_used].filter(Boolean).join(' · ')}</T> : null}
               </T>
-              <T v="callout" color={c.fg2} style={{ fontVariant: ['tabular-nums'] }}>{amount(i.amount, i.unit)}</T>
+              <T v="mono" color={c.fg2}>{amount(i.amount, i.unit)}</T>
             </View>
           ))}
         <T v="footnote" color={c.fg2} style={{ marginTop: 6 }}>Does this match the composition printed on your pack?</T>
@@ -75,7 +75,9 @@ export default function Confirm() {
       <Pressable testID="confirm-ingredients" accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }}
         accessibilityLabel="This matches the composition printed on my pack" onPress={() => setConfirmed(!confirmed)}
         style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10, minHeight: 44 }}>
-        <Icon name={confirmed ? 'checkbox' : 'square-outline'} size={26} color={confirmed ? c.fg : c.fg2} strokeWidth={confirmed ? 2.1 : 1.75} />
+        <View style={[st.box, confirmed ? { backgroundColor: c.red, borderColor: c.red } : { borderColor: c.fg3 }]}>
+          {confirmed ? <Icon name="check" size={16} color="#FFFFFF" strokeWidth={2.6} /> : null}
+        </View>
         <T style={{ flex: 1 }}>This matches the composition printed on my pack</T>
       </Pressable>
       {!confirmed ? (
@@ -89,7 +91,7 @@ export default function Confirm() {
       {batch && batch.for === batchNo ? <BatchCheckCard b={batch.b} /> : null}
       {error ? <Notice tone="error" text={error} testID="confirm-error" /> : null}
       <View style={{ marginTop: space.lg }}>
-        <Button title="Add Medicine" testID="add-and-check" disabled={!confirmed} busy={busy} onPress={add} />
+        <Button title="Add medicine" testID="add-and-check" disabled={!confirmed} busy={busy} onPress={add} />
       </View>
     </Screen>
   );
@@ -97,4 +99,5 @@ export default function Confirm() {
 
 const st = StyleSheet.create({
   ing: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 9 },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

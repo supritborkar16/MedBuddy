@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
-import { Appearance } from 'react-native';
 
 // Personal preferences, stored on this phone only (single user, no account).
 export type Settings = {
-  name: string;
-  avatarColor: string;
-  appearance: 'system' | 'light' | 'dark';
+  /** Soft crimson glow at the top of each screen, or a flat ground. */
+  look: 'glow' | 'flat';
+  /** The colour picked for each medicine's token, by medication id (default: theme MED_COLORS by id). */
+  medColors: Record<string, string>;
   reminders: boolean;
   snoozeMinutes: number;
   haptics: boolean;
@@ -17,7 +17,7 @@ export type Settings = {
 };
 
 export const DEFAULTS: Settings = {
-  name: '', avatarColor: '#FF6B5E', appearance: 'system', reminders: true, snoozeMinutes: 10, haptics: true,
+  look: 'glow', medColors: {}, reminders: true, snoozeMinutes: 10, haptics: true,
   reminderPresets: ['08:00', '14:00', '21:00'], recentTimes: [],
 };
 export const RECENT_MAX = 4;
@@ -43,10 +43,6 @@ export async function loadSettings(): Promise<Settings> {
   }
 }
 
-function applyAppearance(a: Settings['appearance']) {
-  Appearance.setColorScheme(a === 'system' ? 'unspecified' : a);
-}
-
 const Ctx = createContext<{ settings: Settings; update: (p: Partial<Settings>) => Promise<void> }>({
   settings: DEFAULTS, update: async () => {},
 });
@@ -54,13 +50,12 @@ const Ctx = createContext<{ settings: Settings; update: (p: Partial<Settings>) =
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(DEFAULTS);
   useEffect(() => {
-    loadSettings().then((s) => { setSettings(s); applyAppearance(s.appearance); });
+    loadSettings().then(setSettings);
   }, []);
   /** Resolves once saved, so callers can act on the stored value (reminders re-read it). */
   const update = async (p: Partial<Settings>) => {
     const next = { ...settings, ...p };
     setSettings(next);
-    if (p.appearance) applyAppearance(p.appearance);
     try {
       await AsyncStorage.setItem(KEY, JSON.stringify(next));
     } catch (e) {
@@ -71,8 +66,3 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 }
 
 export const useSettings = () => useContext(Ctx);
-
-export function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts.length ? (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() : '';
-}
