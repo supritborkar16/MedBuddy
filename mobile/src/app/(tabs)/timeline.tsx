@@ -99,7 +99,7 @@ export default function TimelineScreen() {
 
             <View style={{ flexDirection: 'row', gap: GAP, marginTop: 4 }} accessibilityLabel={`Doses taken per day, last ${WEEKS} weeks`}>
               <View style={{ gap: GAP, width: 24 }}>
-                {['Sun', '', 'Tue', '', 'Thu', '', 'Sat'].map((l, i) => <T key={i} style={[st.tiny, { color: c.fg3, height: CELL }]}>{l}</T>)}
+                {['Sun', '', 'Tue', '', 'Thu', '', 'Sat'].map((l, i) => <T key={i} fixed style={[st.tiny, { color: c.fg3, height: CELL }]}>{l}</T>)}
               </View>
               {weeks.map((wk) => (
                 <View key={wk[0].key} style={{ gap: GAP }}>
@@ -121,7 +121,7 @@ export default function TimelineScreen() {
                 return (
                   <View key={wk[0].key} style={{ width: CELL + GAP }}>
                     {/* Wider than one column: absolutely positioned so it never widens the column. */}
-                    {show ? <T numberOfLines={1} style={[st.tiny, st.month, { color: c.fg3 }]}>{MONTHS[m]}</T> : null}
+                    {show ? <T fixed numberOfLines={1} style={[st.tiny, st.month, { color: c.fg3 }]}>{MONTHS[m]}</T> : null}
                   </View>
                 );
               })}

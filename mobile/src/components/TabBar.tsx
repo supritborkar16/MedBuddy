@@ -1,13 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
-import { createContext, ReactNode, useContext } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { useSettings } from '@/lib/settings';
-import { CRIMSON, radius, type, useColors } from '@/lib/theme';
+import { CRIMSON, scaled, type, useColors } from '@/lib/theme';
 
 
 export const BAR_HEIGHT = 64;
@@ -45,15 +45,33 @@ function Glyph({ name, color }: { name: string; color: string }) {
   );
 }
 
-/** Floating dark capsule; the active tab grows into a solid crimson capsule with its label. No plus button: Add lives
- * in the Medicines header and on an empty Home. */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const MOVE = 300; // ms: the indicator slide and the tabs' width change run together
+const PAD = 6;
+
+/** Floating dark slab with soft 22 px corners; a crimson block slides under the active tab, which widens to show its
+ * label. Every animation runs on the native driver except the tabs' width change (one LayoutAnimation per switch).
+ * No plus button: Add lives in the Medicines search and on an empty Home. */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const c = useColors();
   const bottom = Math.max(useSafeAreaInsets().bottom, 14);
   const { settings } = useSettings();
+  const [unit, setUnit] = useState(0); // the active tab takes 2 units, the others 1
+  const [x] = useState(() => new Animated.Value(state.index));
+  useEffect(() => {
+    Animated.timing(x, { toValue: state.index, duration: MOVE, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
+  }, [state.index, x]);
+  const n = state.routes.length;
   return (
     <View pointerEvents="box-none" style={[st.wrap, { bottom }]}>
-      <View style={[st.bar, { borderColor: c.edge }]}>
+      <View style={[st.bar, { borderColor: c.edge }]}
+        onLayout={(e) => setUnit((e.nativeEvent.layout.width - PAD * 2 - 2) / (n + 1))}>
+        {unit ? (
+          <Animated.View pointerEvents="none" style={[st.indicator, { width: unit * 2, boxShadow: `0 8px 20px -8px ${c.glow}`,
+            transform: [{ translateX: x.interpolate({ inputRange: [0, n - 1], outputRange: [0, unit * (n - 1)] }) }] }]}>
+            <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} />
+          </Animated.View>
+        ) : null}
         {state.routes.map((route, i) => {
           const { options } = descriptors[route.key];
           const on = state.index === i;
@@ -62,18 +80,13 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!on && !e.defaultPrevented) {
               if (settings.haptics) Haptics.selectionAsync().catch(() => {});
+              LayoutAnimation.configureNext(LayoutAnimation.create(MOVE, 'easeInEaseOut', 'opacity'));
               navigateToTab(route.key);
             }
           };
           return (
-            <Pressable key={route.key} testID={options.tabBarButtonTestID} accessibilityRole="tab"
-              accessibilityState={{ selected: on }} accessibilityLabel={title} onPress={press}
-              style={({ pressed }) => [st.tab, on && st.tabOn, on && { boxShadow: `0 8px 20px -8px ${c.glow}` },
-                pressed && { opacity: 0.8 }]}>
-              {on ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} /> : null}
-              <Glyph name={route.name} color={on ? '#FFFFFF' : c.fg2} />
-              {on ? <Text style={[type.headline, { color: '#FFFFFF' }]} numberOfLines={1}>{title}</Text> : null}
-            </Pressable>
+            <Tab key={route.key} testID={options.tabBarButtonTestID} on={on} title={title} name={route.name} onPress={press}
+              scale={settings.textScale} width={unit ? unit * (on ? 2 : 1) : undefined} idle={c.fg2} />
           );
         })}
       </View>
@@ -81,11 +94,36 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   );
 }
 
+function Tab({ testID, on, title, name, onPress, scale, width, idle }: {
+  testID?: string; on: boolean; title: string; name: string; onPress: () => void; scale: number; width?: number; idle: string;
+}) {
+  const [press] = useState(() => new Animated.Value(1));
+  const [pop] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    Animated.spring(pop, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 14, bounciness: 10 }).start();
+  }, [on, pop]);
+  const spring = (v: number) => Animated.spring(press, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 8 }).start();
+  return (
+    <AnimatedPressable testID={testID} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={title}
+      onPress={onPress} onPressIn={() => spring(0.9)} onPressOut={() => spring(1)}
+      style={[st.tab, width ? { width } : { flex: on ? 2 : 1 }, { transform: [{ scale: press }] }]}>
+      <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) },
+        { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [0, -0.5] }) }] }}>
+        <Glyph name={name} color={on ? '#FFFFFF' : idle} />
+      </Animated.View>
+      {on ? (
+        <Animated.View style={{ flexShrink: 1, opacity: pop, transform: [{ translateX: pop.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) }] }}>
+          <Text style={[scaled(type.headline, scale), { color: '#FFFFFF' }]} numberOfLines={1}>{title}</Text>
+        </Animated.View>
+      ) : null}
+    </AnimatedPressable>
+  );
+}
+
 const st = StyleSheet.create({
   wrap: { position: 'absolute', left: 18, right: 18 },
-  bar: { height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6,
+  bar: { height: BAR_HEIGHT, borderRadius: 22, flexDirection: 'row', alignItems: 'center', padding: PAD,
     backgroundColor: 'rgba(30,20,20,0.96)', borderWidth: 1, boxShadow: '0 14px 30px -12px rgba(0,0,0,0.9)' },
-  tab: { flex: 1, height: '100%', flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center',
-    borderRadius: radius.pill, overflow: 'hidden' },
-  tabOn: { flex: 2 },
+  indicator: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: 16 },
+  tab: { height: '100%', flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
 });
