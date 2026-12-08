@@ -269,7 +269,7 @@ export function Chip({ text, on, onPress, testID, label, role = 'radio', icon, s
       style={({ pressed }) => [s.chip, small && s.chipSmall, { backgroundColor: on ? c.fill2 : c.fill, borderColor: on ? c.edge : c.sep },
         pressed && { opacity: 0.75 }]}>
       {icon ? <Icon name={icon} size={16} color={on ? c.red2 : fg} /> : null}
-      <T v={mono ? 'mono' : small ? 'footnote' : 'callout'} color={fg} style={on && !mono && { fontFamily: type.headline.fontFamily }}>{text}</T>
+      <T v={mono ? 'mono' : small ? 'footnote' : 'callout'} color={fg} numberOfLines={1} style={on && !mono && { fontFamily: type.headline.fontFamily }}>{text}</T>
     </Pressable>
   );
 }
@@ -370,7 +370,7 @@ const s = StyleSheet.create({
   buttonSmall: { minHeight: 36, paddingHorizontal: 14, gap: 4 },
   chip: { borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: space.lg, minHeight: 40, flexDirection: 'row', gap: 6,
     alignItems: 'center', justifyContent: 'center' },
-  chipSmall: { paddingHorizontal: 12, minHeight: 32 },
+  chipSmall: { paddingHorizontal: 8, minHeight: 32 },
   seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, borderWidth: 1 },
   segCompact: { alignSelf: 'flex-start', padding: 3, gap: 2 },
   segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 34, borderRadius: radius.pill },

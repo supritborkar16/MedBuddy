@@ -2,14 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import { createContext, ReactNode, useContext } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { useSettings } from '@/lib/settings';
-import { CRIMSON, radius, useColors } from '@/lib/theme';
+import { CRIMSON, radius, type, useColors } from '@/lib/theme';
 
-import { T } from './ui';
 
 export const BAR_HEIGHT = 64;
 
@@ -73,7 +72,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                 pressed && { opacity: 0.8 }]}>
               {on ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} /> : null}
               <Glyph name={route.name} color={on ? '#FFFFFF' : c.fg2} />
-              {on ? <T v="headline" color="#FFFFFF" numberOfLines={1}>{title}</T> : null}
+              {on ? <Text style={[type.headline, { color: '#FFFFFF' }]} numberOfLines={1}>{title}</Text> : null}
             </Pressable>
           );
         })}
