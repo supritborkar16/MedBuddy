@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { useConfirm } from '@/components/Confirm';
+import { CLOCK } from '@/components/MedForm';
 import { useTabInset } from '@/components/TabBar';
+import { PickerSheet } from '@/components/WheelPicker';
 import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, RoundButton, Screen, Segmented, T, Token, useLoad } from '@/components/ui';
 import { Dose, api } from '@/lib/api';
 import { useSettings } from '@/lib/settings';
@@ -22,6 +24,7 @@ function until(hhmm: string) {
 }
 const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const keyOf = (d: Dose) => `${d.medication_id}-${d.time}`;
+const hhmm = (iso: string | null) => (iso ? iso.slice(11, 16) : ''); // API times are already in the dose's zone
 
 /** Today's doses as a ring of segments, the taken ones lit (the readiness-dial idea). */
 function Dial({ taken, total, c }: { taken: number; total: number; c: Colors }) {
@@ -45,6 +48,7 @@ export default function HomeScreen() {
   const { data, error, loading, reload } = useLoad(api.summary);
   const [view, setView] = useState<'next' | 'today'>('next');
   const [open, setOpen] = useState<Dose | null>(null);
+  const [takenAt, setTakenAt] = useState<Dose | null>(null); // "Taken at another time" picker
   const [toast, setToast] = useState<string | null>(null);
   const { settings } = useSettings();
   const snooze = settings.snoozeMinutes;
@@ -52,12 +56,14 @@ export default function HomeScreen() {
   const confirm = useConfirm();
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2400); return () => clearTimeout(t); }, [toast]);
 
-  async function log(d: Dose, status: 'taken' | 'skipped' | 'snoozed') {
+  async function log(d: Dose, status: 'taken' | 'skipped' | 'snoozed', at?: string) {
     setOpen(null);
     try {
-      await api.logDose({ medication_id: d.medication_id, scheduled_for: d.scheduled_for, status, snooze_minutes: snooze });
+      // at is HH:MM on the dose's own day, in its offset: "2026-12-03T08:00:00+05:30" → "2026-12-03T07:40:00+05:30".
+      const taken_at = at ? `${d.scheduled_for.slice(0, 11)}${at}:00${d.scheduled_for.slice(19)}` : undefined;
+      await api.logDose({ medication_id: d.medication_id, scheduled_for: d.scheduled_for, status, snooze_minutes: snooze, taken_at });
       if (settings.haptics && status === 'taken') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setToast(status === 'taken' ? `${d.brand_name} logged at ${nowHHMM()}` : status === 'skipped' ? `${d.brand_name} skipped`
+      setToast(status === 'taken' ? `${d.brand_name} logged at ${at ?? nowHHMM()}` : status === 'skipped' ? `${d.brand_name} skipped`
         : `${d.brand_name}: reminding you in ${snooze} min`);
       reload();
     } catch (e) {
@@ -68,8 +74,10 @@ export default function HomeScreen() {
   const doses = data?.doses ?? [];
   const missed = doses.filter((d) => d.status === 'missed');
   const next = data?.next_dose ?? null;
-  const later = doses.filter((d) => (d.status === 'pending' || d.status === 'snoozed') && (!next || keyOf(d) !== keyOf(next)));
+  // Every dose still to come today, the next one included, so the whole day reads as one list.
+  const later = doses.filter((d) => d.status === 'pending' || d.status === 'snoozed');
   const taken = data?.taken_today ?? 0;
+  const takenDoses = doses.filter((d) => d.status === 'taken');
   const runsOut = data?.expiry && data.expiry.status !== 'ok' ? data.expiry : null;
   const empty = data?.medication_count === 0;
 
@@ -91,7 +99,7 @@ export default function HomeScreen() {
           <T v="footnote" color={c.fg2} style={{ textAlign: 'center' }}>
             Find it by the name on the strip, then set when you take it. MedBuddy reminds you from then on.
           </T>
-          <Button small title="Add medicine" testID="summary-add" onPress={() => router.push('/add')} />
+          <Button small title="Add medicine" testID="summary-add" onPress={() => router.push({ pathname: '/medicines', params: { focus: String(Date.now()) } })} />
           <T v="footnote" color={c.fg3} style={{ textAlign: 'center', marginTop: 8 }}>No account needed. Everything stays on this phone.</T>
         </View>
       ) : null}
@@ -174,7 +182,7 @@ export default function HomeScreen() {
         <View>
           {later.length ? <GroupLabel>Later today</GroupLabel> : null}
           {later.map((d) => (
-            <Pressable key={keyOf(d)} testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
+            <Pressable key={keyOf(d)} testID={`later-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
               accessibilityLabel={`${d.time} ${d.brand_name}${d.status === 'snoozed' ? ', snoozed' : ''}. Show options`}
               style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
               <T v="mono" color={c.fg2} style={st.time}>{d.time}</T>
@@ -184,14 +192,17 @@ export default function HomeScreen() {
               <Icon name="chevron-forward" size={16} color={c.fg3} />
             </Pressable>
           ))}
-          {taken ? (
-            <Pressable testID="taken-today" accessibilityRole="button" onPress={() => setView('today')}
+          {takenDoses.length ? <GroupLabel>Taken today</GroupLabel> : null}
+          {takenDoses.map((d) => (
+            <Pressable key={keyOf(d)} testID={`taken-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
+              accessibilityLabel={`${d.brand_name}, taken at ${hhmm(d.taken_at)}. Show options`}
               style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
               <View style={st.time}><Icon name="check" size={16} color={c.mint} strokeWidth={2.2} /></View>
-              <T v="callout" style={{ flex: 1 }}>{taken} dose{taken === 1 ? '' : 's'} taken today</T>
-              <Icon name="chevron-forward" size={16} color={c.fg3} />
+              <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
+              <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
+              <T v="mono" color={c.mint}>{hhmm(d.taken_at)}</T>
             </Pressable>
-          ) : null}
+          ))}
           {runsOut ? (
             <Pressable testID="pinned-expiry" accessibilityRole="button" onPress={() => router.push(`/medication/${runsOut.medication_id}`)}
               style={({ pressed }) => [st.line, { borderBottomColor: 'transparent' }, pressed && { opacity: 0.6 }]}>
@@ -205,14 +216,19 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <DoseSheet dose={open} snooze={snooze} onClose={() => setOpen(null)} onLog={log} />
+      <DoseSheet dose={open} snooze={snooze} onClose={() => setOpen(null)} onLog={log}
+        onTakenAt={(d) => { setOpen(null); setTakenAt(d); }} />
+      <PickerSheet visible={!!takenAt} testID="taken-picker" title="Taken at" columns={CLOCK}
+        value={nowHHMM().split(':')} onCancel={() => setTakenAt(null)}
+        onDone={([h, m]) => { const d = takenAt!; setTakenAt(null); log(d, 'taken', `${h}:${m}`); }} />
     </Screen>
   );
 }
 
-/** Any dose on Home opens this: taken now, later, skip, or open the medicine. */
-function DoseSheet({ dose, snooze, onClose, onLog }: {
+/** Any dose on Home opens this: taken now, taken earlier, later, skip, or open the medicine. */
+function DoseSheet({ dose, snooze, onClose, onLog, onTakenAt }: {
   dose: Dose | null; snooze: number; onClose: () => void; onLog: (d: Dose, s: 'taken' | 'skipped' | 'snoozed') => void;
+  onTakenAt: (d: Dose) => void;
 }) {
   const c = useColors();
   const bottom = useSafeAreaInsets().bottom;
@@ -231,6 +247,8 @@ function DoseSheet({ dose, snooze, onClose, onLog }: {
             </View>
           </View>
           {d.status !== 'taken' ? <Button title="Taken now" testID="dose-action-taken" onPress={() => onLog(d, 'taken')} /> : null}
+          <Act testID="dose-action-taken-at" text={d.status === 'taken' ? 'Change when I took it' : 'Taken at another time'} note="Pick ›"
+            onPress={() => onTakenAt(d)} />
           <Act testID="dose-action-snooze" text="Remind me later" note={`${snooze} min`} onPress={() => onLog(d, 'snoozed')} />
           <Act testID="dose-action-skip" text="Skip this dose" onPress={() => onLog(d, 'skipped')} />
           <Pressable testID="dose-action-open" accessibilityRole="button" style={st.openLink}

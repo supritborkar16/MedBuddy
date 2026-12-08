@@ -1,10 +1,12 @@
-import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import type React from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Icon, IconBubble, LoadState, MedToken, Pill, Row, Screen, Segmented, T, useLoad } from '@/components/ui';
-import { Medication, api } from '@/lib/api';
-import { fmtDate, fmtExpiry, radius, type, useColors } from '@/lib/theme';
+import { Card, GroupLabel, Icon, IconBubble, LoadState, MedToken, Notice, Pill, Row, Screen, Segmented, T, Token, formOf, useLoad } from '@/components/ui';
+import { Medication, ProductMatch, api } from '@/lib/api';
+import { setFlow } from '@/lib/store';
+import { amount, fmtDate, fmtExpiry, radius, type, useColors } from '@/lib/theme';
 
 type Filter = 'current' | 'past' | 'expiry';
 
@@ -13,6 +15,11 @@ export default function MedicinesScreen() {
   const { data, error, loading, reload } = useLoad(useCallback(() => api.medications('all'), []));
   const [filter, setFilter] = useState<Filter>('current');
   const [q, setQ] = useState('');
+  // Home's "Add medicine" lands here with ?focus=<n>; a new value focuses the field again.
+  const focus = useLocalSearchParams<{ focus?: string }>().focus;
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  useEffect(() => { if (focus) input.current?.focus(); }, [focus]);
+  const catalogue = useCatalogue(q);
   const match = (m: Medication) => m.product.brand_name.toLowerCase().includes(q.trim().toLowerCase());
   const current = data?.filter((m) => m.status === 'active' && match(m)) ?? [];
   const past = data?.filter((m) => m.status === 'stopped' && match(m)) ?? [];
@@ -21,13 +28,13 @@ export default function MedicinesScreen() {
   const undated = current.length - dated.length;
 
   return (
-    <Screen title="Medicines" loading={loading} onRefresh={reload} testID="medicines-screen"
-      right={<Button small title="Add" icon="add" testID="add-medicine" onPress={() => router.push('/add')} />}>
+    <Screen title="Medicines" loading={loading} onRefresh={reload} testID="medicines-screen">
       <View style={[st.search, { backgroundColor: c.fill, borderColor: c.edge }]}>
         <Icon name="search" size={18} color={c.fg2} />
-        <TextInput testID="medicines-search" accessibilityLabel="Search your medicines" placeholder="Search your medicines"
+        <TextInput ref={input} testID="medicines-search" accessibilityLabel="Search or add a medicine" placeholder="Search or add a medicine"
           placeholderTextColor={c.fg3} value={q} onChangeText={setQ} selectionColor={c.red2} cursorColor={c.red2}
-          style={[st.input, type.body, { color: c.fg }]} maxLength={60} />
+          autoCorrect={false} returnKeyType="search" style={[st.input, type.body, { color: c.fg }]} maxLength={100} />
+        {catalogue.busy ? <ActivityIndicator color={c.red2} /> : null}
       </View>
       <Segmented testID="med-filter" value={filter} onChange={setFilter}
         options={[['current', 'Current'], ['past', 'Past'], ['expiry', 'Expiry']]} />
@@ -35,7 +42,7 @@ export default function MedicinesScreen() {
 
       {data && filter === 'current' && (
         <View>
-          {current.length === 0 && !q ? <T v="callout" color={c.fg2} style={st.empty}>No current medicines.</T>
+          {current.length === 0 && !q ? <T v="callout" color={c.fg2} style={st.empty}>No current medicines. Search above to add one.</T>
             : current.map((m, i) => (
               <Row key={m.id} testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1 && !q.trim()}
                 label={m.product.brand_name} left={<MedToken id={m.id} form={m.product.dosage_form} size={40} />}
@@ -43,10 +50,6 @@ export default function MedicinesScreen() {
                 right={m.batch_check.status === 'ALERT_FOUND' ? <Pill text="Batch alert" tone="red" /> : null}
                 onPress={() => router.push(`/medication/${m.id}`)} />
             ))}
-          {/* Add straight from the search: opens Add with the name already typed. */}
-          {q.trim() ? <Row testID="search-add" title={`Add “${q.trim()}”`} sub={current.length ? 'Not the one? Find it in the catalogue' : 'Not in your medicines. Find it in the catalogue'}
-            last label={`Add ${q.trim()}`} left={<IconBubble icon="add" color={c.red2} />}
-            onPress={() => router.push({ pathname: '/add', params: { q: q.trim() } })} /> : null}
         </View>
       )}
 
@@ -76,7 +79,70 @@ export default function MedicinesScreen() {
           </T> : null}
         </View>
       )}
+
+      {q.trim().length >= 2 ? <AddFromCatalogue q={q.trim()} {...catalogue} /> : null}
     </Screen>
+  );
+}
+
+/** Catalogue matches for what is typed, debounced; only from 2 letters. */
+function useCatalogue(q: string) {
+  const [results, setResults] = useState<ProductMatch[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const typed = q.trim().length >= 2;
+  useEffect(() => {
+    if (!typed) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const r = await api.search(q);
+        if (live) { setResults(r); setError(null); }
+      } catch (e) {
+        if (live) setError((e as Error).message);
+      } finally {
+        if (live) setBusy(false);
+      }
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, typed]);
+  return { results, error, busy };
+}
+
+/** Under the user's own medicines: catalogue rows to add, then Not listed. Picking one opens Confirm. */
+function AddFromCatalogue({ q, results, error }: { q: string; results: ProductMatch[] | null; error: string | null }) {
+  const c = useColors();
+  function pick(p: ProductMatch) {
+    setFlow({ product: p });
+    router.push('/add/confirm');
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <GroupLabel>Add from the catalogue</GroupLabel>
+      {error ? <Notice tone="error" text={error} /> : null}
+      <T v="footnote" color={c.fg2} style={{ marginHorizontal: 4 }}>
+        Pick the exact product printed on your strip. Names that look alike can contain different ingredients.
+      </T>
+      <View>
+        {results?.map((p) => (
+          <Row key={p.id} testID={`result-${p.brand_name}`} title={p.brand_name}
+            label={`${p.brand_name}, ${p.dosage_form}`}
+            sub={`${p.ingredients.map((x) => `${x.name} ${amount(x.amount, x.unit)}`.trim()).join(' + ') || p.composition_text || ''}\n${p.dosage_form} · ${p.route}${p.manufacturer ? ` · ${p.manufacturer}` : ''}`}
+            left={<Token form={formOf(p.dosage_form)} color={c.fg2} size={40} />}
+            right={p.verification_status === 'UNVERIFIED' ? <Pill text="Unverified" />
+              : p.match_type === 'fuzzy' ? <Pill text="Similar" tone="amber" /> : <Icon name="add" size={20} color={c.red2} />}
+            onPress={() => pick(p)} />
+        ))}
+        {results && !results.length ? <Row testID="no-match" title="No matching product" sub="Check the spelling, or use Not listed below" /> : null}
+        <Row testID="not-listed" title="Not listed" sub={`Type “${q}” from the strip`} last label="Not listed"
+          left={<IconBubble icon="add" color={c.red2} />}
+          onPress={() => router.push({ pathname: '/add/unlisted', params: { name: q } })} />
+      </View>
+      {results?.length ? <T v="footnote" color={c.fg2} style={{ marginHorizontal: 4 }}>
+        Results are suggestions. Check the name and strength on your pack. “Unverified” compositions come from an online catalogue and may be incomplete.
+      </T> : null}
+    </View>
   );
 }
 

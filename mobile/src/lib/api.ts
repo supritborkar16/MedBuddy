@@ -56,7 +56,7 @@ export const api = {
   sources: () => call<{ source: string; version: string; imported_at: string; licence_note: string }[]>('/sources'),
   batchCheck: (productId: number, batchNo: string) =>
     call<BatchCheck>(`/batch-check?product_id=${productId}&batch_no=${encodeURIComponent(batchNo)}`),
-  logDose: (body: { medication_id: number; scheduled_for: string; status: 'taken' | 'skipped' | 'snoozed'; snooze_minutes?: number }) =>
+  logDose: (body: { medication_id: number; scheduled_for: string; status: 'taken' | 'skipped' | 'snoozed'; snooze_minutes?: number; taken_at?: string }) =>
     call<Dose>('/doses', { method: 'POST', body }),
   summary: () => call<Summary>('/summary'),
   timeline: (days: number) => call<Timeline>(`/timeline?days=${days}`),
@@ -97,7 +97,7 @@ export type MedicationInput = {
 export type DoseStatus = 'pending' | 'taken' | 'skipped' | 'snoozed' | 'missed';
 export type Dose = {
   medication_id: number; brand_name: string; dosage_form: string; dose_text: string | null; ingredients_text: string;
-  scheduled_for: string; time: string; status: DoseStatus; snoozed_until: string | null;
+  scheduled_for: string; time: string; status: DoseStatus; snoozed_until: string | null; taken_at: string | null;
 };
 export type Adherence = { taken: number; due: number; percent: number | null };
 export type Summary = {

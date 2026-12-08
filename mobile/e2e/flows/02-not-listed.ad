@@ -4,10 +4,8 @@ open host.exp.exponent ${APP_URL} --relaunch
 wait 'id="open-settings"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
-wait 'id="add-medicine"' 10000
-press 'id="add-medicine"'
-wait 'id="search-input"' 10000
-fill 'id="search-input"' "Local Pain Balm"
+wait 'id="medicines-search"' 10000
+fill 'id="medicines-search"' "Local Pain Balm"
 wait 'id="not-listed"' 10000
 press 'id="not-listed"'
 wait 'id="field-composition"' 10000

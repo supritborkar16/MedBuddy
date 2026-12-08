@@ -3,8 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { ReactNode, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { Card, Disclaimer, GroupLabel, Icon, IconBubble, IconName, Screen, Segmented, T, Chip } from '@/components/ui';
-import { PickerSheet, pad2, range } from '@/components/WheelPicker';
+import { Card, Disclaimer, GroupLabel, IconBubble, IconName, Screen, Segmented, T, Chip } from '@/components/ui';
 import { API_URL, api } from '@/lib/api';
 import { alarmModule, syncReminders } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
@@ -28,7 +27,6 @@ export default function SettingsScreen() {
   const c = useColors();
   const { settings, update } = useSettings();
   const [conn, setConn] = useState<{ ok: boolean; text: string } | null>(null);
-  const [picker, setPicker] = useState(false);
   const tick = () => { if (settings.haptics) Haptics.selectionAsync().catch(() => {}); };
   const [sources, setSources] = useState<Awaited<ReturnType<typeof api.sources>> | null>(null);
   useEffect(() => { api.sources().then(setSources).catch(() => setSources(null)); }, []);
@@ -97,29 +95,6 @@ export default function SettingsScreen() {
             })}
           </View>
         </SettingRow>
-        <SettingRow icon="time" title="Reminder presets"
-          sub="Times offered when you add a medicine. Nothing is picked for you.">
-          <View style={st.presets}>
-            {settings.reminderPresets.map((t) => (
-              <TimeTag key={t} t={t} id="preset" onRemove={() => { tick(); update({ reminderPresets: settings.reminderPresets.filter((x) => x !== t) }); }} />
-            ))}
-            <Pressable testID="preset-add" accessibilityRole="button" accessibilityLabel="Add a preset time"
-              onPress={() => setPicker(true)} style={[st.addTag, { borderColor: c.fg3 }]}>
-              <Icon name="add" size={16} color={c.red2} />
-              <T v="caption">Add time</T>
-            </Pressable>
-          </View>
-          {settings.recentTimes.length ? (
-            <View style={{ gap: 6, paddingLeft: 52 }}>
-              <T v="footnote" color={c.fg2}>Recently used (also offered)</T>
-              <View style={[st.presets, { paddingLeft: 0 }]}>
-                {settings.recentTimes.map((t) => (
-                  <TimeTag key={t} t={t} id="recent" onRemove={() => { tick(); update({ recentTimes: settings.recentTimes.filter((x) => x !== t) }); }} />
-                ))}
-              </View>
-            </View>
-          ) : null}
-        </SettingRow>
         <SettingRow icon="hand" title="Haptics" sub="Gentle taps on wheels, tabs and check-offs" last
           right={<Switch testID="setting-haptics" accessibilityLabel="Haptics" value={settings.haptics}
             onValueChange={(haptics) => update({ haptics })} trackColor={{ true: c.red, false: c.fill2 }} thumbColor="#fff" />} />
@@ -147,32 +122,7 @@ export default function SettingsScreen() {
         <SettingRow icon="sparkles" title="MedBuddy" sub={`Version ${Constants.expoConfig?.version ?? '—'} · prototype, synthetic data only`} last />
       </Card>
       <Disclaimer />
-      <PickerSheet visible={picker} testID="preset-picker" title="Preset time"
-        columns={[{ key: 'hour', label: 'Hour', options: range(0, 23).map((n) => ({ label: pad2(n), value: pad2(n) })) },
-          { key: 'minute', label: 'Minute', options: range(0, 59).map((n) => ({ label: pad2(n), value: pad2(n) })) }]}
-        value={['10', '00']} onCancel={() => setPicker(false)}
-        onDone={([h, m]) => {
-          const t = `${h}:${m}`;
-          setPicker(false);
-          tick();
-          update({ reminderPresets: [...new Set([...settings.reminderPresets, t])].sort(),
-            recentTimes: settings.recentTimes.filter((x) => x !== t) });
-        }} />
     </Screen>
-  );
-}
-
-/** A time chip with a remove (×) control: preset-HH:MM / preset-remove-HH:MM (or recent-…). */
-function TimeTag({ t, id, onRemove }: { t: string; id: 'preset' | 'recent'; onRemove: () => void }) {
-  const c = useColors();
-  return (
-    <View testID={`${id}-${t}`} style={[st.tag, { backgroundColor: c.fill, borderColor: c.sep }]}>
-      <T v="mono">{t}</T>
-      <Pressable testID={`${id}-remove-${t}`} accessibilityRole="button" accessibilityLabel={`Remove ${t}`} hitSlop={8}
-        onPress={onRemove} style={[st.tagX, { backgroundColor: c.fill2 }]}>
-        <Icon name="close" size={12} color={c.fg2} strokeWidth={2.4} />
-      </Pressable>
-    </View>
   );
 }
 

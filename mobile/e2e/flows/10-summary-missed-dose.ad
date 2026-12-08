@@ -5,10 +5,8 @@ open host.exp.exponent ${APP_URL} --relaunch
 wait 'id="open-settings"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
-wait 'id="add-medicine"' 10000
-press 'id="add-medicine"'
-wait 'id="search-input"' 10000
-fill 'id="search-input"' "Telma 40"
+wait 'id="medicines-search"' 10000
+fill 'id="medicines-search"' "Telma 40"
 wait 'id="result-Telma 40"' 10000
 press 'id="result-Telma 40"'
 wait 'id="confirm-ingredients"' 10000

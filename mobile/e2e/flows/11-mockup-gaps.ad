@@ -1,0 +1,34 @@
+context platform=android
+# Regression for issue #22: the time sheet has the meal choice and wheels that loop (00 → 23 above it), the dose sheet
+# has "Taken at another time", and Home lists what was taken. Adds its own medicine.
+open host.exp.exponent ${APP_URL} --relaunch
+wait 'id="open-settings"' 30000
+wait 'label="Medicines"' 10000
+press 'label="Medicines"'
+wait 'id="medicines-search"' 10000
+fill 'id="medicines-search"' "Telma 40"
+wait 'id="result-Telma 40"' 10000
+press 'id="result-Telma 40"'
+wait 'id="confirm-ingredients"' 10000
+press 'id="confirm-ingredients"'
+wait 'id="add-time"' 10000
+press 'id="add-time"'
+# Opens on 09:00. Minute 00 has 59 right above it once the wheel loops (the copy before the middle one is -c0).
+wait 'id="time-picker-minute-59-c0"' 5000
+press 'id="time-picker-minute-59-c0"'
+wait 'id="time-picker-meal-before"' 5000
+press 'id="time-picker-meal-before"'
+wait 'id="time-picker-done"' 5000
+press 'id="time-picker-done"'
+wait 'id="time-09:59"' 5000
+scroll down --until 'id="add-and-check"'
+press 'id="add-and-check"'
+wait 'id="summary-screen"' 15000
+wait 'id="dose-Telma 40-09:59"' 10000
+press 'id="dose-Telma 40-09:59"'
+wait 'id="dose-action-taken-at"' 5000
+press 'id="dose-action-taken-at"'
+wait 'id="taken-picker-done"' 5000
+press 'id="taken-picker-done"'
+wait 'id="taken-Telma 40-09:59"' 10000
+close

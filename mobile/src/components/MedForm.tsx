@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { timeChips, useSettings, withRecent } from '@/lib/settings';
+import { api } from '@/lib/api';
 import { MONTHS, fmtExpiry, lastDayOfMonth, radius, useColors } from '@/lib/theme';
 
-import { Chip, Field, FieldLabel, Icon, T } from './ui';
+import { Chip, Field, FieldLabel, Icon, T, useLoad } from './ui';
 import { PickerSheet, pad2, range } from './WheelPicker';
 
 /** expiry_date: '' | 'YYYY-MM' (month and year only, as most packs print) | 'YYYY-MM-DD'. */
@@ -12,6 +12,17 @@ export type MedFormValue = { dose_text: string; times: string[]; batch_no: strin
 const EXPIRY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 const HOURS = range(0, 23).map((h) => ({ label: pad2(h), value: pad2(h) }));
 const MINUTES = range(0, 59).map((m) => ({ label: pad2(m), value: pad2(m) }));
+export const CLOCK = [{ key: 'hour', label: 'Hour', options: HOURS, loop: true }, { key: 'minute', label: 'Minute', options: MINUTES, loop: true }];
+
+/** The meal goes in the dose text ("1 tablet · after food"), so it shows wherever the dose does. */
+type Meal = 'before' | 'after' | 'with';
+const MEAL_TEXT: Record<Meal, string> = { before: 'Before food', after: 'After food', with: 'With food' };
+const MEAL_RE = /\s*(·\s*)?\b(before|after|with) food\b/i;
+export const mealOf = (dose: string): Meal | '' => (dose.match(MEAL_RE)?.[2].toLowerCase() as Meal) ?? '';
+export function withMeal(dose: string, meal: Meal) {
+  const rest = dose.replace(MEAL_RE, '').trim();
+  return rest ? `${rest} · ${MEAL_TEXT[meal].toLowerCase()}` : MEAL_TEXT[meal];
+}
 
 /** Returns an error message, or null when the form can be saved. */
 export function validate(v: MedFormValue): string | null {
@@ -41,10 +52,12 @@ export function toInput(v: MedFormValue) {
 export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v: MedFormValue) => void }) {
   const c = useColors();
   const [picker, setPicker] = useState<'time' | 'expiry' | null>(null);
+  const [meal, setMeal] = useState<Meal | ''>('');
   const set = (patch: Partial<MedFormValue>) => onChange({ ...value, ...patch });
   const toggle = (t: string) => set({ times: value.times.includes(t) ? value.times.filter((x) => x !== t) : [...value.times, t].sort() });
-  const { settings, update } = useSettings();
-  const all = timeChips(settings, value.times); // presets from Settings + recently used + this medicine's times
+  // Chips: times already used by saved medicines, plus this one's. No defaults: a new user starts with "Other time".
+  const saved = useLoad(useCallback(() => api.medications('active'), [])).data;
+  const all = [...new Set([...(saved ?? []).flatMap((m) => m.times), ...value.times])].sort();
 
   const year = new Date().getFullYear();
   const [ey, em, ed] = value.expiry_date ? value.expiry_date.split('-') : [String(year + 1), pad2(new Date().getMonth() + 1), ''];
@@ -62,7 +75,7 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
               on={value.times.includes(t)} onPress={() => toggle(t)} />
           ))}
           <Pressable testID="add-time" accessibilityRole="button" accessibilityLabel="Add another reminder time"
-            onPress={() => setPicker('time')} style={[s.addChip, { borderColor: c.edge }]}>
+            onPress={() => { setMeal(mealOf(value.dose_text)); setPicker('time'); }} style={[s.addChip, { borderColor: c.edge }]}>
             <Icon name="add" size={18} color={c.red2} />
             <T v="callout">Other time</T>
           </Pressable>
@@ -86,14 +99,27 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
       </View>
 
       <PickerSheet visible={picker === 'time'} testID="time-picker" title="Reminder time"
-        columns={[{ key: 'hour', label: 'Hour', options: HOURS }, { key: 'minute', label: 'Minute', options: MINUTES }]}
-        value={['09', '00']} onCancel={() => setPicker(null)}
+        columns={CLOCK} value={['09', '00']} onCancel={() => setPicker(null)}
         onDone={([h, m]) => {
           const t = `${h}:${m}`;
           setPicker(null);
-          if (!value.times.includes(t)) toggle(t);
-          update({ recentTimes: withRecent(settings, t) }); // offered as a chip next time
-        }} />
+          const times = value.times.includes(t) ? value.times : [...value.times, t].sort();
+          set({ times, ...(meal ? { dose_text: withMeal(value.dose_text, meal) } : {}) });
+        }}>
+        <View style={s.meals} accessibilityRole="radiogroup">
+          {(Object.keys(MEAL_TEXT) as Meal[]).map((k) => {
+            const on = meal === k;
+            return (
+              <Pressable key={k} testID={`time-picker-meal-${k}`} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                accessibilityLabel={MEAL_TEXT[k]} onPress={() => setMeal(on ? '' : k)}
+                style={({ pressed }) => [s.meal, { backgroundColor: on ? c.fill2 : c.fill, borderColor: on ? c.red2 : c.sep },
+                  pressed && { opacity: 0.7 }]}>
+                <T v="callout" color={on ? c.fg : c.fg2}>{MEAL_TEXT[k]}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+      </PickerSheet>
 
       <PickerSheet visible={picker === 'expiry'} testID="expiry-picker" title="Expiry date"
         note="Most packs print only the month and year (EXP 03/2028). Leave the day as “—” and MedBuddy counts the medicine as expiring at the end of that month."
@@ -118,5 +144,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   addChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.pill,
     paddingHorizontal: 14, minHeight: 40 },
+  meals: { flexDirection: 'row', gap: 8 },
+  meal: { flex: 1, minHeight: 48, borderRadius: radius.sm, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   select: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14, minHeight: 50 },
 });

@@ -276,7 +276,7 @@ export function Chip({ text, on, onPress, testID, label, role = 'radio', icon, s
 
 /** Segmented filter or switch: equal parts in one rounded track (Current / Past / Expiry, Next dose / Today). */
 export function Segmented<K extends string>({ options, value, onChange, testID, compact }: {
-  options: [K, string][]; value: K; onChange: (k: K) => void; testID: string; compact?: boolean;
+  options: [K, string][]; value: K | ''; onChange: (k: K) => void; testID: string; compact?: boolean; // '' = none picked yet
 }) {
   const c = useColors();
   return (
