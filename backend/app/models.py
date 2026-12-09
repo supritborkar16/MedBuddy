@@ -2,8 +2,8 @@
 from datetime import date, datetime
 
 from sqlalchemy import (
-    CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Numeric, String, Text,
-    UniqueConstraint, func, text,
+    Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text,
+    UniqueConstraint, false, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -71,6 +71,7 @@ class Product(Base):
     composition_text: Mapped[str | None] = mapped_column(Text)
     # NULL = seed or typed by the user; otherwise a bulk catalogue (catalogue.SOURCE), never verified on import.
     source: Mapped[str | None] = mapped_column(String(50))
+    user_added: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # typed in as "Not listed"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     ingredients: Mapped[list["ProductIngredient"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin", order_by="ProductIngredient.ingredient_id")
@@ -104,6 +105,7 @@ class Medication(Base):
     expiry_date: Mapped[date | None] = mapped_column(Date)
     dose_text: Mapped[str | None] = mapped_column(String(100))  # "1 tablet · after food"
     times: Mapped[list[str]] = mapped_column(JSONB, default=list)  # daily times "HH:MM", local (Asia/Kolkata)
+    doses_left: Mapped[int | None] = mapped_column(Integer)  # in the pack; None = not tracked
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     product: Mapped[Product] = relationship(lazy="joined")
 

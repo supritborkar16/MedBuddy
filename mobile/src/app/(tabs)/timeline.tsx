@@ -6,7 +6,8 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { useConfirm } from '@/components/Confirm';
 import { Button, Card, GroupLabel, LoadState, Pill, Screen, T, useLoad } from '@/components/ui';
 import { Dose, Timeline, TimelineEvent, api } from '@/lib/api';
-import { MONTHS, fmtDate, useColors } from '@/lib/theme';
+import { useSettings } from '@/lib/settings';
+import { MONTHS, clock, fmtDate, useColors } from '@/lib/theme';
 
 const WEEKS = 15;
 const DAYS = WEEKS * 7;
@@ -42,6 +43,7 @@ export default function TimelineScreen() {
   const [day, setDay] = useState<string | null>(null);
   const [dayDoses, setDayDoses] = useState<Dose[] | null>(null);
   const confirm = useConfirm();
+  const weekStart = useSettings().settings.weekStart;
 
   useEffect(() => {
     if (!day) return;
@@ -50,25 +52,25 @@ export default function TimelineScreen() {
     return () => { live = false; };
   }, [day, data]);
 
-  // Calendar columns: weeks Sunday..Saturday, the last one holding today.
+  // Calendar columns: weeks from Settings → Week starts on, the last one holding today.
   const weeks = useMemo(() => {
     if (!data) return [];
     const byDate = new Map(data.by_day.map((d) => [d.date, d]));
     const today = parse(data.end);
     const start = new Date(today);
-    start.setDate(today.getDate() - today.getDay() - (WEEKS - 1) * 7);
+    start.setDate(today.getDate() - ((today.getDay() - weekStart + 7) % 7) - (WEEKS - 1) * 7);
     return Array.from({ length: WEEKS }, (_, w) => Array.from({ length: 7 }, (_, i) => {
       const d = new Date(start);
       d.setDate(start.getDate() + w * 7 + i);
       const key = iso(d);
       return { key, date: d, future: d > today, stats: byDate.get(key) };
     }));
-  }, [data]);
+  }, [data, weekStart]);
 
   async function share() {
     if (!data) return;
-    const meds = data.current.map((m) => `${m.product.brand_name}${m.times.length ? ` ${m.times.join(' and ')}` : ' when needed'}`);
-    const journal = data.events.slice(0, 20).map((e) => `${fmtDate(e.date)}${e.time ? ` ${e.time}` : ''}: ${e.title}${e.detail ? ` (${e.detail})` : ''}`);
+    const meds = data.current.map((m) => `${m.product.brand_name}${m.times.length ? ` ${m.times.map(clock).join(' and ')}` : ' when needed'}`);
+    const journal = data.events.slice(0, 20).map((e) => `${fmtDate(e.date)}${e.time ? ` ${clock(e.time)}` : ''}: ${e.title}${e.detail ? ` (${e.detail})` : ''}`);
     await Share.share({ message: [
       `MedBuddy timeline · ${fmtDate(data.end)}`, '',
       `Current: ${meds.length ? meds.join(', ') : 'none'}.`, '',
@@ -99,7 +101,7 @@ export default function TimelineScreen() {
 
             <View style={{ flexDirection: 'row', gap: GAP, marginTop: 4 }} accessibilityLabel={`Doses taken per day, last ${WEEKS} weeks`}>
               <View style={{ gap: GAP, width: 24 }}>
-                {['Sun', '', 'Tue', '', 'Thu', '', 'Sat'].map((l, i) => <T key={i} fixed style={[st.tiny, { color: c.fg3, height: CELL }]}>{l}</T>)}
+                {(weekStart ? ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] : ['Sun', '', 'Tue', '', 'Thu', '', 'Sat']).map((l, i) => <T key={i} fixed style={[st.tiny, { color: c.fg3, height: CELL }]}>{l}</T>)}
               </View>
               {weeks.map((wk) => (
                 <View key={wk[0].key} style={{ gap: GAP }}>
@@ -137,7 +139,7 @@ export default function TimelineScreen() {
                   {dayDoses?.length === 0 ? <T v="footnote" color={c.fg2}>No doses scheduled.</T> : null}
                   {dayDoses?.map((d) => (
                     <View key={`${d.medication_id}-${d.time}`} style={st.doseRow}>
-                      <T v="mono" color={c.fg2} style={{ width: 48 }}>{d.time}</T>
+                      <T v="mono" color={c.fg2} style={{ width: 48 }}>{clock(d.time)}</T>
                       <T v="callout" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
                       {d.status === 'taken' ? <Pill text="Taken" tone="mint" /> : d.status === 'missed' ? <Pill text="Missed" tone="amber" />
                         : d.status === 'skipped' ? <Pill text="Skipped" /> : d.status === 'snoozed' ? <Pill text="Snoozed" tone="amber" /> : <Pill text="Due" />}
@@ -168,7 +170,7 @@ export default function TimelineScreen() {
                     style={st.ev}>
                     <View style={[st.dot, { backgroundColor: c.bg, borderColor: e.kind === 'missed' ? c.amber : c.red }]} />
                     <T v="caption" color={c.fg3}>
-                      {e.date === data.end ? 'Today' : `${d.getDate()} ${MONTHS[d.getMonth()]}`}{e.time ? ` · ${e.time}` : ''}{e.place ? ` · ${e.place}` : ''}
+                      {e.date === data.end ? 'Today' : `${d.getDate()} ${MONTHS[d.getMonth()]}`}{e.time ? ` · ${clock(e.time)}` : ''}{e.place ? ` · ${e.place}` : ''}
                     </T>
                     <T v="headline" style={{ marginTop: 2 }}>{e.title}</T>
                     {e.kind === 'missed' && e.subtitle ? <T v="footnote" color={c.fg2}>{e.subtitle}</T> : null}

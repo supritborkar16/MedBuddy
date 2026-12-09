@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedBuddy: Settings for a shipped app</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mb-app.css">
+<link rel="stylesheet" href="mb-app2.css">
+<link rel="stylesheet" href="mb-app3.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: #0b0707; color: #f6ece7; font: 16px/1.55 "Host Grotesk", system-ui, sans-serif; }
+  .board { width: min(100% - 32px, 1240px); margin: 0 auto; padding: 72px 0 96px; }
+  .board h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 500; letter-spacing: -.04em; line-height: 1.02; margin: 0; max-width: 16ch; }
+  .board > p { color: #c4b2ab; max-width: 62ch; margin: 20px 0 0; font-size: 18px; }
+  .board h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; margin: 0 0 6px; }
+  .board h2 + p { color: #c4b2ab; margin: 0 0 24px; font-size: 15px; max-width: 34ch; }
+  .group { margin-top: 80px; }
+  .group__label { font: 500 13px/1 "JetBrains Mono", monospace; color: #ff6b74; margin: 0 0 28px; }
+  .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 56px 32px; align-items: start; }
+  .screens .mb { --pw: 340px; }
+  .stage { border-radius: 32px; padding: 40px 0; display: flex; justify-content: center; background: #130c0c; border: 1px solid rgba(255,236,228,.05); }
+  .rules { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; color: #d9cbc5; max-width: 72ch; }
+  .rules li { padding-left: 22px; position: relative; }
+  .rules li::before { content: ""; position: absolute; left: 0; top: .6em; width: 8px; height: 8px; border-radius: 50%; background: #d63a4a; }
+  .rules--out li::before { background: #5a4a45; }
+  .src { margin-top: 18px; color: #9a8680; font-size: 14px; max-width: 80ch; }
+  .src a { color: #c4b2ab; }
+
+  /* new parts, all built on the existing tokens */
+  .long { aspect-ratio: auto; }
+  .long .mb-screen { height: auto; }
+  .long .mb-scroll { position: relative; inset: auto; padding-bottom: 3em; }
+  .st { padding: .1em .95em; }
+  .st-row { display: flex; align-items: center; gap: .75em; padding: .7em 0; border-top: 1px solid var(--a-line); font-size: .86em; line-height: 1.3; }
+  .st-row:first-child { border-top: 0; }
+  .st-i { width: 2em; height: 2em; border-radius: .65em; flex: none; display: grid; place-items: center; background: rgba(255,236,228,.06); color: var(--a-mute); }
+  .st-i svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .st-t { flex: 1; min-width: 0; }
+  .st-t small { display: block; color: var(--a-mute); font-size: .84em; line-height: 1.35; margin-top: .15em; }
+  .st-v { color: var(--a-mute); white-space: nowrap; font-size: .95em; }
+  .st-go::after { content: "›"; color: var(--a-faint); margin-left: .45em; font-size: 1.15em; }
+  .st-row .mb-tog { font-size: .9em; }
+  .mb-tog.is-off { background: rgba(255,236,228,.16); }
+  .mb-tog.is-off::after { right: auto; left: .15em; }
+  .mb-tog.is-dim { opacity: .4; }
+  .st-red, .st-red .st-i { color: var(--a-red2); }
+  .st-red .st-i { background: rgba(214,58,74,.14); }
+  .st-act { color: var(--a-red2); font-weight: 500; }
+  .st-slider { flex: 1; height: .3em; border-radius: 1em; background: rgba(255,236,228,.12); position: relative; margin: 0 .2em; }
+  .st-slider b { position: absolute; inset: 0 30% 0 0; border-radius: 1em; background: var(--a-red); }
+  .st-slider b::after { content: ""; position: absolute; right: -.55em; top: -.4em; width: 1.1em; height: 1.1em; border-radius: 50%; background: #fff; }
+  .st-sub { padding: 0 0 .7em 2.75em; display: flex; align-items: center; gap: .6em; font-size: .86em; color: var(--a-mute); }
+  .st-warn { display: flex; gap: .75em; align-items: center; padding: .8em .95em; border-radius: var(--a-r); background: rgba(231,168,85,.08); border: 1px solid rgba(231,168,85,.3); font-size: .84em; line-height: 1.35; }
+  .st-warn .st-i { background: rgba(231,168,85,.16); color: var(--a-amber); }
+  .st-warn small { display: block; color: var(--a-mute); }
+  .st-foot { font-size: .76em; color: var(--a-mute); line-height: 1.5; text-align: center; padding: 0 1em; }
+  .st-back { width: 2.3em; height: 2.3em; border-radius: 50%; }
+  .st-note { font-size: .8em; color: var(--a-mute); line-height: 1.5; margin-top: -.4em; }
+  /* time wheels */
+  .st-wheels { display: flex; gap: .8em; }
+  .st-wheel { flex: 1; text-align: center; }
+  .st-wheel p { margin: 0 0 .5em; font-size: .78em; color: var(--a-mute); }
+  .st-wheel div { border-radius: var(--a-rs); background: rgba(255,236,228,.04); border: 1px solid var(--a-line); padding: .4em 0; font: 500 1em/1.9 "JetBrains Mono", monospace; color: var(--a-faint); }
+  .st-wheel div span { display: block; }
+  .st-wheel div b { display: block; color: var(--a-ink); font-size: 1.35em; background: rgba(214,58,74,.14); margin: 0 .4em; border-radius: .5em; }
+  .st-mono { font-family: "JetBrains Mono", monospace; color: var(--a-ink); }
+  /* legal reading view */
+  .st-doc { font-size: .8em; line-height: 1.55; color: var(--a-mute); }
+  .st-doc h4 { margin: .2em 0 .3em; color: var(--a-ink); font-size: 1.05em; font-weight: 500; }
+  .st-doc ul { margin: 0; padding-left: 1.1em; }
+  .st-doc li { margin: .2em 0; }
+  /* bottom sheet */
+  .st-dim { position: absolute; inset: 0; background: rgba(5,2,2,.62); z-index: 5; }
+  .st-sheet { position: absolute; left: .6em; right: .6em; bottom: .6em; z-index: 6; background: var(--a-card); border: 1px solid var(--a-hi); border-radius: 1.6em; padding: 1.3em 1.2em 1.5em; display: flex; flex-direction: column; gap: .8em; }
+  .st-sheet h3 { margin: 0; font-size: 1.15em; font-weight: 500; }
+  .st-sheet p { margin: 0; font-size: .84em; color: var(--a-mute); line-height: 1.5; }
+  .st-sheet .mb-field { font-size: .86em; }
+  .st-btns { display: flex; flex-direction: column; gap: .5em; margin-top: .3em; }
+  .st-btns span { display: grid; place-items: center; height: 2.9em; border-radius: 99px; font-size: .9em; font-weight: 500; }
+  .st-btns .is-red { background: linear-gradient(180deg, #b52836, #8e1823); }
+  .st-btns .is-plain { background: rgba(255,236,228,.08); }
+  .st-preview { border-radius: var(--a-rs); background: #efe3dc; color: #2a1a17; padding: .9em; font-size: .7em; line-height: 1.45; }
+  .st-preview b { font-size: 1.2em; display: block; margin-bottom: .3em; }
+  .st-preview i { font-style: normal; display: flex; justify-content: space-between; border-top: 1px solid rgba(42,26,23,.15); padding: .25em 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+ <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M5 4 3 6M19 4l2 2"/></symbol>
+ <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+ <symbol id="i-vib" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></symbol>
+ <symbol id="i-meal" viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16.5 3C15 4 14 6 14 9s1 4 2.5 4v8"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-type" viewBox="0 0 24 24"><path d="M3.5 18 8 6h1l4.5 12M5 14h7M15.5 11.5a2.5 2.5 0 0 1 5 0V18M20.5 14.5h-2.5a2 2 0 0 0 0 4c1.5 0 2.5-1 2.5-2.5"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="i-glow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+ <symbol id="i-motion" viewBox="0 0 24 24"><path d="M4 12h3M4 7h6M4 17h6"/><circle cx="16" cy="12" r="4"/></symbol>
+ <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7c-2.5 0-4-1.2-5.3-3L3 15a1.5 1.5 0 0 1 2.4-1.8L8 15.5"/></symbol>
+ <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
+ <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></symbol>
+ <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></symbol>
+ <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></symbol>
+ <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+ <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4.5 4.5 0 0 1 17.5 18z"/></symbol>
+ <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></symbol>
+ <symbol id="i-db" viewBox="0 0 24 24"><path d="M4 6c0-1.5 3.6-3 8-3s8 1.5 8 3-3.6 3-8 3-8-1.5-8-3zM4 6v12c0 1.5 3.6 3 8 3s8-1.5 8-3V6M4 12c0 1.5 3.6 3 8 3s8-1.5 8-3"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10"/></symbol>
+ <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+ <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7v.5M12 17h.01"/></symbol>
+ <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+ <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-3.8M8.3 13l7.4 3.8"/></symbol>
+ <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/></symbol>
+ <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+ <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></symbol>
+</defs></svg>
+
+<main class="board">
+  <h1>Settings, ready to ship</h1>
+  <p>Today's Settings is a prototype: a look switch, four reminder rows, a server address and a version line. This is the Settings a released MedBuddy needs, built from what Medisafe, MyTherapy, Android and iOS put in theirs, plus the legal pages the stores and India's DPDP Act ask for. Same crimson dark system, flat background as before.</p>
+
+  <section class="group">
+    <p class="group__label">01 · The Settings list</p>
+    <div class="screens">
+
+      <div><h2>Top of the list</h2><p>Problems come first, then reminders: that is why people open Settings in a medicine app.</p><div class="stage mb"><div class="mb-phone long ui" role="img" aria-label="Settings, top half: two warnings, then Reminders, My day and Medicine stock">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:45</span><i></i></div>
+  <div class="mb-scroll">
+   <span class="mb-ico st-back">‹</span>
+   <p class="mb-h">Settings</p>
+
+   <div class="st-warn"><span class="st-i"><svg><use href="#i-warn"/></svg></span><span class="st-t">Reminders may be late<small>Battery optimisation is on for MedBuddy. Tap to turn it off.</small></span><span class="st-go"></span></div>
+
+   <p class="mb-sec">Reminders</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-bell"/></svg></span><span class="st-t">Dose reminders<small>At each scheduled time</small></span><span class="mb-tog"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-alarm"/></svg></span><span class="st-t">Ring like an alarm<small>Full screen, loud, until you answer</small></span><span class="mb-tog"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-sound"/></svg></span><span class="st-t">Sound</span><span class="st-v st-go">Gentle bell</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-sound"/></svg></span><span class="st-t">Alarm volume</span></div>
+    <div class="st-sub" style="margin-top:-.4em"><span>Low</span><span class="st-slider"><b></b></span><span>High</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-vib"/></svg></span><span class="st-t">Vibrate</span><span class="mb-tog"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-clock"/></svg></span><span class="st-t">Remind me later</span><span class="st-v st-go">15 min</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-restore"/></svg></span><span class="st-t">Ring again if not answered</span><span class="st-v st-go">3 times</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-flag"/></svg></span><span class="st-t">Missed-dose nudge<small>One quiet note if a dose stays unlogged</small></span><span class="st-v st-go">30 min</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-moon"/></svg></span><span class="st-t">Quiet hours<small>Other notes wait; dose alarms still ring</small></span><span class="st-v st-go">22:00–07:00</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-cal"/></svg></span><span class="st-t">Weekend times<small>Shift Sat–Sun doses later</small></span><span class="st-v st-go">+1 h</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-eye"/></svg></span><span class="st-t">On the lock screen</span><span class="st-v st-go">Hide names</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-play"/></svg></span><span class="st-t st-act">Send a test reminder</span></div>
+   </div>
+
+   <p class="mb-sec">My day</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-meal"/></svg></span><span class="st-t">Meal times<small>For “before food” and “after food”</small></span><span class="st-v st-go">4 set</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-clock"/></svg></span><span class="st-t">Time format</span><span class="st-v st-go">24-hour</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-cal"/></svg></span><span class="st-t">Week starts on</span><span class="st-v st-go">Monday</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-globe"/></svg></span><span class="st-t">Follow phone time zone<small>Keeps local times when you travel</small></span><span class="mb-tog"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-cal"/></svg></span><span class="st-t">Date format</span><span class="st-v st-go">09 Dec 2026</span></div>
+   </div>
+
+   <p class="mb-sec">Medicine stock</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-box"/></svg></span><span class="st-t">Running low<small>Tell me when this many doses are left</small></span><span class="st-v st-go">5 doses</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-box"/></svg></span><span class="st-t">New strip lasts</span><span class="st-v st-go">30 days</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-cal"/></svg></span><span class="st-t">Expiry reminder</span><span class="st-v st-go">30 days before</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-shield"/></svg></span><span class="st-t">Batch alerts<small>Only from a stored, sourced recall record</small></span><span class="mb-tog"></span></div>
+   </div>
+  </div>
+ </div>
+</div></div></div>
+
+      <div><h2>Rest of the list</h2><p>Look, language, privacy, your data, help, and the legal pages, ending on the disclaimer.</p><div class="stage mb"><div class="mb-phone long ui" role="img" aria-label="Settings, bottom half: Home and look, Language, Privacy, Your data, Medicine information, Help, Legal and About">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:46</span><i></i></div>
+  <div class="mb-scroll">
+   <p class="mb-sec">Home &amp; look</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-home"/></svg></span><span class="st-t">Home opens on</span><span class="st-v st-go">Next dose</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-glow"/></svg></span><span class="st-t">Background</span><span class="st-v st-go">Soft glow</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-type"/></svg></span><span class="st-t">Text size</span><span class="st-v st-go">Default</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-type"/></svg></span><span class="st-t">Bold text</span><span class="mb-tog is-off"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-motion"/></svg></span><span class="st-t">Reduce motion</span><span class="mb-tog is-off"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-hand"/></svg></span><span class="st-t">Haptics</span><span class="mb-tog"></span></div>
+   </div>
+
+   <p class="mb-sec">Language &amp; region</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-globe"/></svg></span><span class="st-t">Language<small>हिन्दी, தமிழ், తెలుగు, मराठी coming</small></span><span class="st-v st-go">English</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-ruler"/></svg></span><span class="st-t">Liquid doses in</span><span class="st-v st-go">ml</span></div>
+   </div>
+
+   <p class="mb-sec">Privacy &amp; security</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-lock"/></svg></span><span class="st-t">App lock<small>Fingerprint or phone PIN</small></span><span class="mb-tog"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-clock"/></svg></span><span class="st-t">Lock after</span><span class="st-v st-go">1 min</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-layers"/></svg></span><span class="st-t">Hide in recent apps</span><span class="mb-tog"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-key"/></svg></span><span class="st-t">Permissions<small>Notifications, alarms, full screen</small></span><span class="st-v st-go">All on</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-pulse"/></svg></span><span class="st-t">Send crash reports<small>No medicine names, off by default</small></span><span class="mb-tog is-off"></span></div>
+   </div>
+
+   <p class="mb-sec">Your data</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-doc"/></svg></span><span class="st-t">Timeline for your doctor<small>A PDF of doses taken and missed</small></span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-export"/></svg></span><span class="st-t">Export everything</span><span class="st-v st-go">CSV</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-cloud"/></svg></span><span class="st-t">Backup<small>Last: today, 09:12</small></span><span class="st-v st-go">Google Drive</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-restore"/></svg></span><span class="st-t">Restore from a backup</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-db"/></svg></span><span class="st-t">Stored on this phone</span><span class="st-v">2.4 MB</span></div>
+    <div class="st-row st-red"><span class="st-i"><svg><use href="#i-trash"/></svg></span><span class="st-t">Delete all my data</span></div>
+   </div>
+
+   <p class="mb-sec">Medicine information</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-book"/></svg></span><span class="st-t">Where medicine names come from</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-info"/></svg></span><span class="st-t">What “unverified” means</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-flag"/></svg></span><span class="st-t">Report a wrong medicine</span><span class="st-go"></span></div>
+   </div>
+
+   <p class="mb-sec">Help &amp; support</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-phone"/></svg></span><span class="st-t">Make reminders reliable<small>Steps for Xiaomi, Samsung, Oppo, Vivo…</small></span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-help"/></svg></span><span class="st-t">Questions and answers</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-mail"/></svg></span><span class="st-t">Contact us</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-star"/></svg></span><span class="st-t">Rate MedBuddy</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-share"/></svg></span><span class="st-t">Tell a friend</span><span class="st-go"></span></div>
+   </div>
+
+   <p class="mb-sec">Legal</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-scale"/></svg></span><span class="st-t">Terms of use</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-lock"/></svg></span><span class="st-t">Privacy policy</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-info"/></svg></span><span class="st-t">Medical disclaimer</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-book"/></svg></span><span class="st-t">Data credits</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-code"/></svg></span><span class="st-t">Open-source licences</span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-user"/></svg></span><span class="st-t">Grievance officer<small>Under India's DPDP Act, 2023</small></span><span class="st-go"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-minus"/></svg></span><span class="st-t">Withdraw consent</span><span class="st-go"></span></div>
+   </div>
+
+   <p class="mb-sec">About</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-spark"/></svg></span><span class="st-t">What's new</span><span class="st-v st-go">1.0</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-info"/></svg></span><span class="st-t">Version</span><span class="st-v">1.0.0 (12)</span></div>
+   </div>
+   <p class="st-foot">MedBuddy helps you track medicines. It does not give medical advice. Before you start, stop or change a medicine, consult your doctor or pharmacist.</p>
+  </div>
+ </div>
+</div></div></div>
+
+    </div>
+  </section>
+
+  <section class="group">
+    <p class="group__label">02 · Pages behind the rows</p>
+    <div class="screens">
+
+      <div><h2>Quiet hours</h2><p>Two time wheels. Says plainly that dose alarms are never silenced.</p><div class="stage mb"><div class="mb-phone ui" role="img" aria-label="Quiet hours page with from and to time wheels set to 22:00 and 07:00">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:45</span><i></i></div>
+  <div class="mb-scroll">
+   <span class="mb-ico st-back">‹</span>
+   <p class="mb-h">Quiet hours</p>
+   <div class="mb-card st"><div class="st-row"><span class="st-i"><svg><use href="#i-moon"/></svg></span><span class="st-t">Quiet hours</span><span class="mb-tog"></span></div></div>
+   <div class="st-wheels">
+    <div class="st-wheel"><p>From</p><div><span>20:00</span><span>21:00</span><b>22:00</b><span>23:00</span><span>00:00</span></div></div>
+    <div class="st-wheel"><p>To</p><div><span>05:00</span><span>06:00</span><b>07:00</b><span>08:00</span><span>09:00</span></div></div>
+   </div>
+   <p class="st-note">Missed-dose nudges, stock and expiry notes wait until 07:00. A dose you scheduled at night still rings.</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-cal"/></svg></span><span class="st-t">Days</span><span class="st-v st-go">Every day</span></div>
+   </div>
+  </div>
+  <div class="mb-home"></div>
+ </div>
+</div></div></div>
+
+      <div><h2>Meal times</h2><p>Four times that "before food" and "after food" doses hang off.</p><div class="stage mb"><div class="mb-phone ui" role="img" aria-label="Meal times page: breakfast 08:30, lunch 13:30, dinner 20:30, bedtime 22:30">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:45</span><i></i></div>
+  <div class="mb-scroll">
+   <span class="mb-ico st-back">‹</span>
+   <p class="mb-h">Meal times</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-meal"/></svg></span><span class="st-t">Breakfast</span><span class="st-v st-go st-mono">08:30</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-meal"/></svg></span><span class="st-t">Lunch</span><span class="st-v st-go st-mono">13:30</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-meal"/></svg></span><span class="st-t">Dinner</span><span class="st-v st-go st-mono">20:30</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-moon"/></svg></span><span class="st-t">Bedtime</span><span class="st-v st-go st-mono">22:30</span></div>
+   </div>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-clock"/></svg></span><span class="st-t">“Before food” means</span><span class="st-v st-go">30 min before</span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-clock"/></svg></span><span class="st-t">“After food” means</span><span class="st-v st-go">30 min after</span></div>
+   </div>
+   <p class="st-note">Change a meal and every dose tied to it moves with it. Your doctor's instructions on the pack come first.</p>
+  </div>
+  <div class="mb-home"></div>
+ </div>
+</div></div></div>
+
+      <div><h2>Terms and privacy</h2><p>A plain summary first, the full text under it, and the date it last changed.</p><div class="stage mb"><div class="mb-phone ui" role="img" aria-label="Privacy policy page: a short summary in bullet points, then the full policy">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:45</span><i></i></div>
+  <div class="mb-scroll">
+   <span class="mb-ico st-back">‹</span>
+   <p class="mb-h">Privacy policy</p>
+   <span class="mb-chip" style="align-self:flex-start">Last updated 9 Dec 2026</span>
+   <div class="mb-card st-doc">
+    <h4>In short</h4>
+    <ul>
+     <li>Your medicines and doses are stored on the MedBuddy server the app connects to.</li>
+     <li>No account, no ads, nothing sold. MedBuddy is non-commercial.</li>
+     <li>Backups go only where you choose.</li>
+     <li>You can export or delete everything at any time.</li>
+    </ul>
+   </div>
+   <div class="st-doc">
+    <h4>1. What we collect</h4>
+    <p style="margin:0">Only what you type: medicine names, doses, times and batch numbers. Medicine search sends the words you type to our catalogue server, not your list…</p>
+    <h4 style="margin-top:.8em">2. Your rights</h4>
+    <p style="margin:0">Under the DPDP Act, 2023 you can see, correct and erase your data, and withdraw consent…</p>
+   </div>
+  </div>
+  <div class="mb-home"></div>
+ </div>
+</div></div></div>
+
+      <div><h2>Timeline for your doctor</h2><p>Pick a range, see the page before you share it.</p><div class="stage mb"><div class="mb-phone ui" role="img" aria-label="Export page: last 30 days selected, a preview of the PDF and a Share PDF button">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:45</span><i></i></div>
+  <div class="mb-scroll">
+   <span class="mb-ico st-back">‹</span>
+   <p class="mb-h">Timeline for your doctor</p>
+   <div class="mb-seg"><span>7 days</span><span class="is-on">30 days</span><span>90 days</span><span>Custom</span></div>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-box"/></svg></span><span class="st-t">Include past medicines</span><span class="mb-tog is-off"></span></div>
+    <div class="st-row"><span class="st-i"><svg><use href="#i-doc"/></svg></span><span class="st-t">Include notes</span><span class="mb-tog"></span></div>
+   </div>
+   <div class="st-preview"><b>Medicine timeline · 10 Nov – 9 Dec 2026</b>
+    <i><span>Metformin 500 mg · 2× daily</span><span>56 / 60 taken</span></i>
+    <i><span>Telmisartan 40 mg · morning</span><span>29 / 30 taken</span></i>
+    <i><span>Vitamin D3 60k · weekly</span><span>4 / 4 taken</span></i>
+   </div>
+   <div class="st-btns"><span class="is-red">Share PDF</span></div>
+  </div>
+  <div class="mb-home"></div>
+ </div>
+</div></div></div>
+
+      <div><h2>Delete all my data</h2><p>A sheet, not a page. Says what goes, that it can't be undone, and asks for the word.</p><div class="stage mb"><div class="mb-phone ui" role="img" aria-label="Delete all data confirmation sheet over Settings, asking to type DELETE">
+ <div class="mb-screen"><div class="mb-island"></div>
+  <div class="mb-status"><span>17:45</span><i></i></div>
+  <div class="mb-scroll">
+   <span class="mb-ico st-back">‹</span>
+   <p class="mb-h">Settings</p>
+   <p class="mb-sec">Your data</p>
+   <div class="mb-card st">
+    <div class="st-row"><span class="st-i"><svg><use href="#i-export"/></svg></span><span class="st-t">Export everything</span><span class="st-v st-go">CSV</span></div>
+    <div class="st-row st-red"><span class="st-i"><svg><use href="#i-trash"/></svg></span><span class="st-t">Delete all my data</span></div>
+   </div>
+  </div>
+  <div class="st-dim"></div>
+  <div class="st-sheet">
+   <h3>Delete everything?</h3>
+   <p>Your medicines, schedules, timeline, batch numbers and settings are removed from this phone. This cannot be undone. Backups you saved to Google Drive stay there.</p>
+   <div class="mb-field"><span class="mb-mute">Type DELETE to confirm</span></div>
+   <div class="st-btns"><span class="is-red" style="opacity:.45">Delete everything</span><span class="is-plain">Export first</span></div>
+  </div>
+  <div class="mb-home"></div>
+ </div>
+</div></div></div>
+
+    </div>
+  </section>
+
+  <section class="group">
+    <p class="group__label">03 · What changes from today</p>
+    <ul class="rules">
+      <li>New: quiet hours, ring-again, missed-dose nudge, weekend times, lock-screen privacy and a test reminder. Medisafe and MyTherapy all have these.</li>
+      <li>New: a warning at the top when battery optimisation or notification permission will stop reminders. On Indian Android phones this is the most common reason a reminder never rings.</li>
+      <li>New: meal times, so "after food" doses follow the user's day instead of a fixed clock.</li>
+      <li>New: running-low, strip length and expiry reminders, and a batch alerts switch. Alerts still come only from stored, sourced records.</li>
+      <li>New: app lock, hide in recent apps, a permissions page and opt-in crash reports. Health data on a shared family phone needs these.</li>
+      <li>New: a doctor PDF, full export, backup and restore, and a delete sheet that needs you to type DELETE.</li>
+      <li>New: a Legal group. Apple (guideline 5.1.1) and Google Play both require an in-app privacy policy, and Play's health-app policy expects a medical disclaimer. India's DPDP Act, 2023 needs a grievance contact and a way to withdraw consent. Terms of use and credits for the medicine dataset go here too.</li>
+      <li>Kept: background, text size and haptics (now rows that open a picker), sources, the unverified note and the disclaimer.</li>
+      <li>Moved: the server address and "Check connection" go to a hidden developer page (tap Version 7 times). Users never need them.</li>
+    </ul>
+    <p class="group__label" style="margin-top:48px">Left out on purpose</p>
+    <ul class="rules rules--out">
+      <li>Account, sign-in and profile: MedBuddy is single user with no login.</li>
+      <li>Caregiver or family alerts, and prescription scanning: both decided against.</li>
+      <li>Premium, upgrade or ads: MedBuddy stays non-commercial.</li>
+      <li>Interaction or duplicate checks: these belong to MedInt, after a clinician reviews them.</li>
+    </ul>
+    <p class="src">Studied: <a href="https://app.medisafe.com/tips/customize-your-settings/android">Medisafe settings</a> (sound, vibration, weekend mode, refill defaults, language, home view, passcode), <a href="https://help-center.medisafe.com/en/articles/8098024-what-is-the-passcode-option-in-the-app-settings">Medisafe passcode</a>, <a href="https://apps.apple.com/app/id662170995">MyTherapy</a> (silent-mode note, doctor reports), <a href="https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy">Apple App Store privacy requirements</a>.</p>
+  </section>
+</main>
+</body>
+</html>

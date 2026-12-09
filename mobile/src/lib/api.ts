@@ -63,6 +63,10 @@ export const api = {
   doses: (day: string) => call<Dose[]>(`/doses?day=${day}`),
   addJournal: (body: JournalInput) => call<JournalInput & { id: number }>('/journal', { method: 'POST', body }),
   deleteJournal: (id: number) => call<null>(`/journal/${id}`, { method: 'DELETE' }),
+  /** Settings → Your data. The export is also the backup file that restore reads back. */
+  exportAll: () => call<Record<string, unknown> & { format: 'medbuddy-export' }>('/export'),
+  restore: (body: unknown) => call<{ medications: number; journal: number; skipped: string[] }>('/import', { method: 'POST', body }),
+  deleteAll: () => call<null>('/personal-data', { method: 'DELETE' }),
 };
 
 export type ProductIngredient = {
@@ -81,6 +85,8 @@ export type Medication = {
   batch_no: string | null; expiry_date: string | null;
   expiry: { status: 'expired' | 'expires_soon' | 'ok' | 'unknown'; days_left: number | null };
   dose_text: string | null; times: string[]; batch_check: BatchCheck;
+  /** Doses left in the pack; null when not tracked. Counts down as doses are marked taken. */
+  doses_left: number | null;
 };
 /** Batch alerts: exact brand + batch match against stored regulator alerts. Never "safe". */
 export type BatchStatus = 'ALERT_FOUND' | 'NO_ALERT_FOUND_IN_CHECKED_SOURCES' | 'NOT_CHECKED';
@@ -92,6 +98,7 @@ export type BatchAlert = {
 export type BatchCheck = { status: BatchStatus; alerts: BatchAlert[]; checked_sources: { source: string; version: string }[] };
 export type MedicationInput = {
   product_id: number; dose_text?: string | null; times?: string[]; batch_no?: string | null; expiry_date?: string | null;
+  doses_left?: number | null;
 };
 
 export type DoseStatus = 'pending' | 'taken' | 'skipped' | 'snoozed' | 'missed';

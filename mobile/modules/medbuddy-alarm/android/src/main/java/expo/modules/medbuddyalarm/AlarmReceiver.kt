@@ -8,7 +8,7 @@ import org.json.JSONObject
 class AlarmReceiver : BroadcastReceiver() {
   override fun onReceive(ctx: Context, intent: Intent) {
     val a = JSONObject(intent.getStringExtra("alarm") ?: return)
-    Alarms.ring(ctx, JSONObject(a.toString()))
+    if (a.optString("kind") == "nudge") Alarms.nudge(ctx, a) else Alarms.ring(ctx, JSONObject(a.toString()))
     if (a.optBoolean("daily", true)) Alarms.scheduleSaved(ctx) // queue tomorrow's ring
   }
 }

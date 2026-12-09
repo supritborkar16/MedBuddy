@@ -5,11 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { useConfirm } from '@/components/Confirm';
 import { Button, MedToken, Screen, T } from '@/components/ui';
 import { api } from '@/lib/api';
-import { alarmModule } from '@/lib/reminders';
+import { alarmModule, checkStock } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
-import { type, useColors } from '@/lib/theme';
+import { clock, type, useColors } from '@/lib/theme';
 
-type Alarm = { id: number; hour: number; minute: number; title: string; body: string; medicationId: number; form?: string; date?: string };
+type Alarm = { id: number; hour: number; minute: number; title: string; body: string; medicationId: number; form?: string; date?: string;
+  test?: boolean; kind?: string; left?: number };
 
 /** Opened by the native dose alarm (medbuddy://alarm?...) while it rings. Any answer silences it. */
 export default function AlarmScreen() {
@@ -27,12 +28,14 @@ export default function AlarmScreen() {
   }, []);
 
   async function answer(status: 'taken' | 'skipped' | 'snoozed') {
-    alarmModule?.stop();
-    if (!a) { router.replace('/'); return; }
-    if (status === 'snoozed') alarmModule?.snooze(JSON.stringify({ ...a, date: p.date }), settings.snoozeMinutes);
+    alarmModule?.stop(a?.id);
+    if (!a || a.test) { router.replace('/'); return; } // Settings → Send a test reminder logs nothing
+    // A snooze from a nudge rings as a dose again; its ring-again count starts over.
+    if (status === 'snoozed') alarmModule?.snooze(JSON.stringify({ ...a, kind: undefined, left: undefined, date: p.date }), settings.snoozeMinutes);
     setBusy(true);
     try {
       await api.logDose({ medication_id: a.medicationId, scheduled_for: `${p.date}T${p.time}:00`, status, snooze_minutes: settings.snoozeMinutes });
+      if (status === 'taken') checkStock();
     } catch (e) {
       await confirm({ title: 'Could not log the dose', message: `${(e as Error).message}\nLog it on Home when you are back online.`, cancel: null, icon: 'alert-circle' });
     }
@@ -44,7 +47,7 @@ export default function AlarmScreen() {
     <Screen testID="alarm-screen" eyebrow="Dose alarm" title=" ">
       <View style={st.mid}>
         {a ? <MedToken id={a.medicationId} form={a.form} size={96} /> : null}
-        <T fixed style={[type.hero, { color: c.fg, fontSize: 80, lineHeight: 86 }]} testID="alarm-time">{p.time ?? ''}</T>
+        <T fixed style={[type.hero, { color: c.fg, fontSize: 80, lineHeight: 86 }]} testID="alarm-time">{p.time ? clock(p.time) : ''}</T>
         <T v="title2" style={{ textAlign: 'center' }}>{a ? `Time for ${a.title}` : 'Time for your medicine'}</T>
         {a?.body ? <T v="callout" color={c.fg2} style={{ textAlign: 'center' }}>{a.body}</T> : null}
       </View>

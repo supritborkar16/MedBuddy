@@ -16,7 +16,7 @@ export default function Confirm() {
   const p = flow.product;
   const [confirmed, setConfirmed] = useState(false);
   const [showComp, setShowComp] = useState(true); // folds away once confirmed, so the schedule is easier to reach
-  const [form, setForm] = useState<MedFormValue>({ dose_text: '', times: [], batch_no: '', expiry_date: '' });
+  const [form, setForm] = useState<MedFormValue>({ dose_text: '', times: [], batch_no: '', expiry_date: '', doses_left: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [batch, setBatch] = useState<{ for: string; b: BatchCheck } | null>(null);

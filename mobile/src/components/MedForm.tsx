@@ -2,13 +2,14 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { api } from '@/lib/api';
-import { MONTHS, fmtExpiry, lastDayOfMonth, radius, useColors } from '@/lib/theme';
+import { Meal as MealName, useSettings } from '@/lib/settings';
+import { MONTHS, clock, fmtExpiry, lastDayOfMonth, radius, useColors } from '@/lib/theme';
 
 import { Chip, Field, FieldLabel, Icon, T, useLoad } from './ui';
 import { PickerSheet, pad2, range } from './WheelPicker';
 
 /** expiry_date: '' | 'YYYY-MM' (month and year only, as most packs print) | 'YYYY-MM-DD'. */
-export type MedFormValue = { dose_text: string; times: string[]; batch_no: string; expiry_date: string };
+export type MedFormValue = { dose_text: string; times: string[]; batch_no: string; expiry_date: string; doses_left: string };
 const EXPIRY = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 const HOURS = range(0, 23).map((h) => ({ label: pad2(h), value: pad2(h) }));
 const MINUTES = range(0, 59).map((m) => ({ label: pad2(m), value: pad2(m) }));
@@ -24,9 +25,19 @@ export function withMeal(dose: string, meal: Meal) {
   return rest ? `${rest} · ${MEAL_TEXT[meal].toLowerCase()}` : MEAL_TEXT[meal];
 }
 
+const MEALS: MealName[] = ['breakfast', 'lunch', 'dinner', 'bedtime'];
+const MEAL_NAME: Record<MealName, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', bedtime: 'Bedtime' };
+/** "08:30" + 30 → "09:00", wrapping past midnight. */
+export function addMinutes(hhmm: string, n: number) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const t = (((h * 60 + m + n) % 1440) + 1440) % 1440;
+  return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
+}
+
 /** Returns an error message, or null when the form can be saved. */
 export function validate(v: MedFormValue): string | null {
   if (v.expiry_date && !EXPIRY.test(v.expiry_date)) return 'Pick the expiry date again.';
+  if (v.doses_left.trim() && !/^\d{1,4}$/.test(v.doses_left.trim())) return 'Doses left must be a whole number.';
   return null;
 }
 
@@ -46,18 +57,23 @@ export function expiryForForm(iso: string | null) {
 
 export function toInput(v: MedFormValue) {
   return { dose_text: v.dose_text.trim() || null, times: v.times, batch_no: v.batch_no.trim() || null,
-    expiry_date: expiryIso(v.expiry_date) };
+    expiry_date: expiryIso(v.expiry_date), doses_left: v.doses_left.trim() ? Number(v.doses_left.trim()) : null };
 }
 
 export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v: MedFormValue) => void }) {
   const c = useColors();
   const [picker, setPicker] = useState<'time' | 'expiry' | null>(null);
-  const [meal, setMeal] = useState<Meal | ''>('');
+  const [pickMeal, setPickMeal] = useState<Meal | ''>('');
   const set = (patch: Partial<MedFormValue>) => onChange({ ...value, ...patch });
   const toggle = (t: string) => set({ times: value.times.includes(t) ? value.times.filter((x) => x !== t) : [...value.times, t].sort() });
-  // Chips: times already used by saved medicines, plus this one's. No defaults: a new user starts with "Other time".
+  // Chips: Settings → Meal times (moved before or after food to match the dose text), times already used by saved
+  // medicines, and this one's.
   const saved = useLoad(useCallback(() => api.medications('active'), [])).data;
-  const all = [...new Set([...(saved ?? []).flatMap((m) => m.times), ...value.times])].sort();
+  const { settings } = useSettings();
+  const doseMeal = mealOf(value.dose_text);
+  const shift = doseMeal === 'before' ? -settings.beforeMinutes : doseMeal === 'after' ? settings.afterMinutes : 0;
+  const mealAt = new Map(MEALS.map((k) => [addMinutes(settings.meals[k], shift), MEAL_NAME[k]]));
+  const all = [...new Set([...mealAt.keys(), ...(saved ?? []).flatMap((m) => m.times), ...value.times])].sort();
 
   const year = new Date().getFullYear();
   const [ey, em, ed] = value.expiry_date ? value.expiry_date.split('-') : [String(year + 1), pad2(new Date().getMonth() + 1), ''];
@@ -71,16 +87,20 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
         <FieldLabel>Reminder times (daily)</FieldLabel>
         <View style={s.chips}>
           {all.map((t) => (
-            <Chip key={t} testID={`time-${t}`} role="checkbox" label={`Reminder at ${t}`} text={t} mono
+            <Chip key={t} testID={`time-${t}`} role="checkbox" label={`Reminder at ${clock(t)}${mealAt.has(t) ? `, ${mealAt.get(t)}` : ''}`}
+              text={mealAt.has(t) ? `${mealAt.get(t)} ${clock(t)}` : clock(t)} mono={!mealAt.has(t)}
               on={value.times.includes(t)} onPress={() => toggle(t)} />
           ))}
           <Pressable testID="add-time" accessibilityRole="button" accessibilityLabel="Add another reminder time"
-            onPress={() => { setMeal(mealOf(value.dose_text)); setPicker('time'); }} style={[s.addChip, { borderColor: c.edge }]}>
+            onPress={() => { setPickMeal(mealOf(value.dose_text)); setPicker('time'); }} style={[s.addChip, { borderColor: c.edge }]}>
             <Icon name="add" size={18} color={c.red2} />
             <T v="callout">Other time</T>
           </Pressable>
         </View>
       </View>
+
+      <Field label="Doses left in the pack (optional)" placeholder="30" value={value.doses_left} testID="field-doses-left"
+        keyboardType="number-pad" onChangeText={(doses_left) => set({ doses_left })} maxLength={4} />
 
       <Field label="Batch number (optional)" placeholder="DL2411" value={value.batch_no} testID="field-batch" autoCapitalize="characters"
         onChangeText={(batch_no) => set({ batch_no })} maxLength={50} />
@@ -104,14 +124,14 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
           const t = `${h}:${m}`;
           setPicker(null);
           const times = value.times.includes(t) ? value.times : [...value.times, t].sort();
-          set({ times, ...(meal ? { dose_text: withMeal(value.dose_text, meal) } : {}) });
+          set({ times, ...(pickMeal ? { dose_text: withMeal(value.dose_text, pickMeal) } : {}) });
         }}>
         <View style={s.meals} accessibilityRole="radiogroup">
           {(Object.keys(MEAL_TEXT) as Meal[]).map((k) => {
-            const on = meal === k;
+            const on = pickMeal === k;
             return (
               <Pressable key={k} testID={`time-picker-meal-${k}`} accessibilityRole="radio" accessibilityState={{ selected: on }}
-                accessibilityLabel={MEAL_TEXT[k]} onPress={() => setMeal(on ? '' : k)}
+                accessibilityLabel={MEAL_TEXT[k]} onPress={() => setPickMeal(on ? '' : k)}
                 style={({ pressed }) => [s.meal, { backgroundColor: on ? c.fill2 : c.fill, borderColor: on ? c.red2 : c.sep },
                   pressed && { opacity: 0.7 }]}>
                 <T v="callout" color={on ? c.fg : c.fg2}>{MEAL_TEXT[k]}</T>

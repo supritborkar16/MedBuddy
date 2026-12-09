@@ -59,8 +59,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const [unit, setUnit] = useState(0); // the active tab takes 2 units, the others 1
   const [x] = useState(() => new Animated.Value(state.index));
   useEffect(() => {
-    Animated.timing(x, { toValue: state.index, duration: MOVE, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
-  }, [state.index, x]);
+    Animated.timing(x, { toValue: state.index, duration: settings.reduceMotion ? 0 : MOVE, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
+  }, [state.index, x, settings.reduceMotion]);
   const n = state.routes.length;
   return (
     <View pointerEvents="box-none" style={[st.wrap, { bottom }]}>
@@ -99,10 +99,12 @@ function Tab({ testID, on, title, name, onPress, scale, width, idle }: {
 }) {
   const [press] = useState(() => new Animated.Value(1));
   const [pop] = useState(() => new Animated.Value(on ? 1 : 0));
+  const still = useSettings().settings.reduceMotion;
   useEffect(() => {
-    Animated.spring(pop, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 14, bounciness: 10 }).start();
-  }, [on, pop]);
-  const spring = (v: number) => Animated.spring(press, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 8 }).start();
+    if (still) pop.setValue(on ? 1 : 0);
+    else Animated.spring(pop, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 14, bounciness: 10 }).start();
+  }, [on, pop, still]);
+  const spring = (v: number) => !still && Animated.spring(press, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 8 }).start();
   return (
     <AnimatedPressable testID={testID} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={title}
       onPress={onPress} onPressIn={() => spring(0.9)} onPressOut={() => spring(1)}

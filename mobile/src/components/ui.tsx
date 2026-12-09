@@ -1,9 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  AlarmClock, Archive, Bell, CalendarClock, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleStop,
-  Clock, FileText, FlaskConical, Hand, Hourglass, Info, Library, Plus, Search, Server, Settings as Gear, Share,
-  ShieldAlert, Sparkles, Stethoscope, Store, Trash2, X,
+  AlarmClock, Archive, BatteryWarning, Bell, Bold, BookOpen, CalendarClock, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
+  ChevronUp, CircleAlert, CircleHelp, CircleMinus, CircleStop, Clock, Code, Database, Download, EyeOff, FileText, Flag, FlaskConical, Globe,
+  Hand, Hourglass, House, Info, KeyRound, Layers, Library, Lock, Mail, Moon, Package, Pause, Play, Plus, Repeat, RotateCcw, Scale, Search,
+  Server, Settings as Gear, Share, Share2, ShieldAlert, Smartphone, Sparkles, Star, Stethoscope, Store, Sun, Trash2, Type, Upload, User,
+  Utensils, Volume2, X,
 } from 'lucide-react-native';
 import { ReactNode, useCallback, useState } from 'react';
 import {
@@ -25,6 +27,11 @@ const ICONS = {
   'hourglass': Hourglass, 'info': Info, 'library': Library, 'medkit': Stethoscope, 'notifications': Bell,
   'search': Search, 'server': Server, 'settings': Gear, 'share': Share, 'sparkles': Sparkles, 'stop': CircleStop,
   'storefront': Store, 'time': Clock, 'trash': Trash2,
+  'battery': BatteryWarning, 'bold': Bold, 'book': BookOpen, 'help': CircleHelp, 'minus': CircleMinus, 'code': Code, 'database': Database,
+  'download': Download, 'eye-off': EyeOff, 'flag': Flag, 'globe': Globe, 'home': House, 'key': KeyRound, 'layers': Layers, 'lock': Lock,
+  'mail': Mail, 'moon': Moon, 'package': Package, 'pause': Pause, 'play': Play, 'repeat': Repeat, 'restore': RotateCcw, 'scale': Scale,
+  'phone': Smartphone, 'star': Star, 'share-app': Share2, 'sun': Sun, 'type': Type, 'upload': Upload, 'user': User, 'meal': Utensils,
+  'volume': Volume2,
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -33,11 +40,16 @@ export function Icon({ name, size = 20, color, strokeWidth }: { name: IconName; 
   return <G size={size} color={color} strokeWidth={strokeWidth ?? 1.75} />;
 }
 
+const BOLDER: Record<string, string> = { HostGrotesk_400Regular: 'HostGrotesk_500Medium', JetBrainsMono_400Regular: 'JetBrainsMono_500Medium' };
+
 /** Text in the type scale, so sizes never drift. Grows with Settings → Text size unless fixed (grids, the alarm clock). */
 export function T({ v = 'body', color, style, fixed, ...p }: TextProps & { v?: keyof typeof type; color?: string; fixed?: boolean }) {
   const c = useColors();
-  const k = useSettings().settings.textScale;
-  const flat: TextStyle = StyleSheet.flatten([type[v], { color: color ?? c.fg }, style]) ?? {};
+  const { textScale: k, bold } = useSettings().settings;
+  const base: TextStyle = StyleSheet.flatten([type[v], { color: color ?? c.fg }, style]) ?? {};
+  // Settings → Bold text: regular weights step up to medium (the heaviest face loaded).
+  const heavier = bold && base.fontFamily ? BOLDER[base.fontFamily] : undefined;
+  const flat = heavier ? { ...base, fontFamily: heavier } : base;
   return <Text {...p} style={fixed ? flat : scaled(flat, k)} />;
 }
 
@@ -50,7 +62,8 @@ export function Tap({ style, dip = 0.97, onPressIn, onPressOut, ...p }: Omit<Pre
   style?: StyleProp<ViewStyle>; dip?: number;
 }) {
   const [v] = useState(() => new Animated.Value(0));
-  const go = (n: number) => Animated.spring(v, { toValue: n, useNativeDriver: true, speed: 40, bounciness: n ? 0 : 6 }).start();
+  const still = useSettings().settings.reduceMotion;
+  const go = (n: number) => !still && Animated.spring(v, { toValue: n, useNativeDriver: true, speed: 40, bounciness: n ? 0 : 6 }).start();
   const base = StyleSheet.flatten(style)?.opacity ?? 1;
   return (
     <AnimatedPressable {...p} onPressIn={(e) => { go(1); onPressIn?.(e); }} onPressOut={(e) => { go(0); onPressOut?.(e); }}
@@ -64,10 +77,12 @@ export function Tap({ style, dip = 0.97, onPressIn, onPressOut, ...p }: Omit<Pre
 /** Each time a screen gains focus its content fades in and rises 10 px (260 ms). */
 function useEntrance() {
   const [v] = useState(() => new Animated.Value(0));
+  const still = useSettings().settings.reduceMotion;
   useFocusEffect(useCallback(() => {
+    if (still) { v.setValue(1); return; } // Settings → Reduce motion
     v.setValue(0);
     Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [v]));
+  }, [v, still]));
   return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] };
 }
 
