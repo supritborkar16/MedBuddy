@@ -23,7 +23,7 @@ export default function MedicationDetail() {
 function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => void }) {
   const c = useColors();
   const [form, setForm] = useState<MedFormValue>({ dose_text: m.dose_text ?? '', times: m.times, batch_no: m.batch_no ?? '',
-    expiry_date: expiryForForm(m.expiry_date) });
+    expiry_date: expiryForForm(m.expiry_date), doses_left: m.doses_left == null ? '' : String(m.doses_left) });
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const confirm = useConfirm();

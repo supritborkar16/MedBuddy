@@ -11,8 +11,9 @@ import { useTabInset } from '@/components/TabBar';
 import { PickerSheet } from '@/components/WheelPicker';
 import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, RoundButton, Screen, Segmented, T, Token, useLoad } from '@/components/ui';
 import { Dose, api } from '@/lib/api';
+import { answered } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
-import { ALERT_LABEL, Colors, fmtLongDay, radius, type, useColors } from '@/lib/theme';
+import { ALERT_LABEL, clock, Colors, fmtLongDay, radius, type, useColors } from '@/lib/theme';
 
 /** "in 2 h 15 min" until a HH:MM later today. */
 function until(hhmm: string) {
@@ -46,12 +47,14 @@ function Dial({ taken, total, c }: { taken: number; total: number; c: Colors }) 
 export default function HomeScreen() {
   const c = useColors();
   const { data, error, loading, reload } = useLoad(api.summary);
-  const [view, setView] = useState<'next' | 'today'>('next');
+  const [picked, setView] = useState<'next' | 'today' | null>(null);
   const [open, setOpen] = useState<Dose | null>(null);
   const [takenAt, setTakenAt] = useState<Dose | null>(null); // "Taken at another time" picker
   const [toast, setToast] = useState<string | null>(null);
   const { settings } = useSettings();
   const snooze = settings.snoozeMinutes;
+  const view = picked ?? settings.homeView; // Settings → Home opens on, until switched here
+  const timeWide = settings.clock24 ? null : { width: 78 }; // "8:00 AM" on one line; icon rows stay aligned
   const inset = useTabInset();
   const confirm = useConfirm();
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2400); return () => clearTimeout(t); }, [toast]);
@@ -62,6 +65,7 @@ export default function HomeScreen() {
       // at is HH:MM on the dose's own day, in its offset: "2026-12-03T08:00:00+05:30" → "2026-12-03T07:40:00+05:30".
       const taken_at = at ? `${d.scheduled_for.slice(0, 11)}${at}:00${d.scheduled_for.slice(19)}` : undefined;
       await api.logDose({ medication_id: d.medication_id, scheduled_for: d.scheduled_for, status, snooze_minutes: snooze, taken_at });
+      answered(d.medication_id, d.time);
       if (settings.haptics && status === 'taken') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setToast(status === 'taken' ? `${d.brand_name} logged at ${at ?? nowHHMM()}` : status === 'skipped' ? `${d.brand_name} skipped`
         : `${d.brand_name}: reminding you in ${snooze} min`);
@@ -118,14 +122,14 @@ export default function HomeScreen() {
                 <T v="footnote" color={c.fg2}>doses taken today</T>
               </View>
               <T v="footnote" color={c.fg2} testID="next-dose">
-                {next ? `Next: ${next.brand_name} at ${next.time}` : data.total_today ? (missed.length ? 'No upcoming doses.' : 'Nothing left for today.') : 'No doses scheduled today.'}
+                {next ? `Next: ${next.brand_name} at ${clock(next.time)}` : data.total_today ? (missed.length ? 'No upcoming doses.' : 'Nothing left for today.') : 'No doses scheduled today.'}
               </T>
             </View>
           ) : next ? (
             <>
-              <T style={[type.hero, { color: c.fg }]} testID="next-dose">{next.time}</T>
+              <T style={[type.hero, { color: c.fg }]} testID="next-dose">{clock(next.time)}</T>
               <Pressable testID={`dose-${next.brand_name}-${next.time}`} accessibilityRole="button" onPress={() => setOpen(next)}
-                accessibilityLabel={`${next.brand_name} at ${next.time}. Show options`} style={st.doseRow}>
+                accessibilityLabel={`${next.brand_name} at ${clock(next.time)}. Show options`} style={st.doseRow}>
                 <MedToken id={next.medication_id} form={next.dosage_form} size={40} />
                 <View style={{ flex: 1 }}>
                   <T v="headline">{next.brand_name}</T>
@@ -151,11 +155,11 @@ export default function HomeScreen() {
         <Card key={keyOf(d)} testID="missed-card">
           <T v="caption" color={c.amber}>Not marked yet</T>
           <Pressable testID={`dose-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
-            accessibilityLabel={`${d.brand_name}, due at ${d.time}, not marked yet. Show options`} style={st.doseRow}>
+            accessibilityLabel={`${d.brand_name}, due at ${clock(d.time)}, not marked yet. Show options`} style={st.doseRow}>
             <MedToken id={d.medication_id} form={d.dosage_form} size={40} />
             <View style={{ flex: 1 }}>
               <T v="headline">{d.brand_name}</T>
-              <T v="footnote" color={c.fg2}>Due at <T v="mono" color={c.fg2}>{d.time}</T></T>
+              <T v="footnote" color={c.fg2}>Due at <T v="mono" color={c.fg2}>{clock(d.time)}</T></T>
             </View>
           </Pressable>
           <Button title="I took it" testID="missed-taken" onPress={() => log(d, 'taken')} />
@@ -183,9 +187,9 @@ export default function HomeScreen() {
           {later.length ? <GroupLabel>Later today</GroupLabel> : null}
           {later.map((d) => (
             <Pressable key={keyOf(d)} testID={`later-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
-              accessibilityLabel={`${d.time} ${d.brand_name}${d.status === 'snoozed' ? ', snoozed' : ''}. Show options`}
+              accessibilityLabel={`${clock(d.time)} ${d.brand_name}${d.status === 'snoozed' ? ', snoozed' : ''}. Show options`}
               style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
-              <T v="mono" color={c.fg2} style={st.time}>{d.time}</T>
+              <T v="mono" color={c.fg2} style={[st.time, timeWide]}>{clock(d.time)}</T>
               <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
               <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
               {d.status === 'snoozed' ? <Pill text="Snoozed" tone="amber" /> : null}
@@ -197,7 +201,7 @@ export default function HomeScreen() {
             <Pressable key={keyOf(d)} testID={`taken-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
               accessibilityLabel={`${d.brand_name}, taken at ${hhmm(d.taken_at)}. Show options`}
               style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
-              <View style={st.time}><Icon name="check" size={16} color={c.mint} strokeWidth={2.2} /></View>
+              <View style={[st.time, timeWide]}><Icon name="check" size={16} color={c.mint} strokeWidth={2.2} /></View>
               <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
               <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
               <T v="mono" color={c.mint}>{hhmm(d.taken_at)}</T>
@@ -206,7 +210,7 @@ export default function HomeScreen() {
           {runsOut ? (
             <Pressable testID="pinned-expiry" accessibilityRole="button" onPress={() => router.push(`/medication/${runsOut.medication_id}`)}
               style={({ pressed }) => [st.line, { borderBottomColor: 'transparent' }, pressed && { opacity: 0.6 }]}>
-              <View style={st.time}><Icon name="hourglass" size={18} color={runsOut.status === 'expired' ? c.red2 : c.amber} /></View>
+              <View style={[st.time, timeWide]}><Icon name="hourglass" size={18} color={runsOut.status === 'expired' ? c.red2 : c.amber} /></View>
               <T v="callout" style={{ flex: 1 }}>{runsOut.brand_name} {runsOut.status === 'expired' ? 'has expired' : 'runs out'}</T>
               <T v="headline" color={runsOut.status === 'expired' ? c.red2 : c.amber}>
                 {runsOut.status === 'expired' ? 'Expired' : `${runsOut.days_left} days`}
@@ -243,7 +247,7 @@ function DoseSheet({ dose, snooze, onClose, onLog, onTakenAt }: {
             <MedToken id={d.medication_id} form={d.dosage_form} size={44} />
             <View style={{ flex: 1 }}>
               <T v="title2">{d.brand_name}</T>
-              <T v="footnote" color={c.fg2}>Due <T v="mono" color={c.fg2}>{d.time}</T>{d.dose_text ? ` · ${d.dose_text}` : ''}</T>
+              <T v="footnote" color={c.fg2}>Due <T v="mono" color={c.fg2}>{clock(d.time)}</T>{d.dose_text ? ` · ${d.dose_text}` : ''}</T>
             </View>
           </View>
           {d.status !== 'taken' ? <Button title="Taken now" testID="dose-action-taken" onPress={() => onLog(d, 'taken')} /> : null}

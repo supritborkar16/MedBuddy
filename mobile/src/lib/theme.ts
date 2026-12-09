@@ -73,9 +73,19 @@ export const BATCH_LABEL = {
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** Settings → Time format and Date format; set by SettingsProvider so plain formatters can read them. */
+const display = { clock24: true, dateNumeric: false };
+export function setDisplay(p: { clock24: boolean; dateNumeric: boolean }) {
+  display.clock24 = p.clock24;
+  display.dateNumeric = p.dateNumeric;
+}
 export function fmtDate(iso: string) {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  return display.dateNumeric ? `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}` : `${d} ${MONTHS[m - 1]} ${y}`;
+}
+/** A stored "HH:MM" as the user reads times: 24-hour as is, or "8:30 AM". */
+export function clock(hhmm: string) {
+  return display.clock24 ? hhmm : fmtTime(hhmm);
 }
 /** "Thursday, 3 December" */
 export function fmtLongDay(iso: string) {

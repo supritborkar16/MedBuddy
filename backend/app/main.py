@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session, object_session
 
 from . import schedule
@@ -48,7 +48,7 @@ def med_out(m: Medication) -> dict:
     return {"id": m.id, "product": product_out(m.product), "status": m.status,
             "start_date": m.start_date.isoformat(), "end_date": m.end_date and m.end_date.isoformat(),
             "batch_no": m.batch_no, "expiry_date": m.expiry_date and m.expiry_date.isoformat(),
-            "expiry": schedule.expiry_status(m), "dose_text": m.dose_text, "times": m.times,
+            "expiry": schedule.expiry_status(m), "dose_text": m.dose_text, "times": m.times, "doses_left": m.doses_left,
             "batch_check": check_batch(object_session(m), m.product, m.batch_no)}
 
 
@@ -93,7 +93,7 @@ class Unlisted(BaseModel):
 @app.post("/products/unlisted", status_code=201)
 def product_unlisted(db: DB, body: Unlisted):
     """'Not listed': save what the user typed from the pack. Unverified until reviewed; never guessed."""
-    p = Product(**body.model_dump(), search_name=normalise(body.brand_name), verification_status=UNVERIFIED)
+    p = Product(**body.model_dump(), search_name=normalise(body.brand_name), verification_status=UNVERIFIED, user_added=True)
     db.add(p)
     db.commit()
     return product_out(p)
@@ -150,6 +150,7 @@ class MedIn(BaseModel):
     batch_no: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     expiry_date: date | None = None
     start_date: date | None = None
+    doses_left: int | None = Field(None, ge=0, le=10000)
 
 
 class MedPatch(BaseModel):
@@ -157,6 +158,7 @@ class MedPatch(BaseModel):
     times: list[HHMM] | None = Field(None, max_length=8)
     batch_no: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] | None = None
     expiry_date: date | None = None
+    doses_left: int | None = Field(None, ge=0, le=10000)
 
 
 @app.get("/medications")
@@ -233,6 +235,8 @@ def dose_log(db: DB, body: DoseIn):
         raise HTTPException(422, "Cannot log a future day's dose")
     log = db.scalars(select(DoseLog).filter_by(medication_id=m.id, scheduled_for=at)).first() or \
         DoseLog(medication_id=m.id, scheduled_for=at)
+    if m.doses_left is not None and (log.status == "taken") != (body.status == "taken"):
+        m.doses_left = max(0, m.doses_left + (-1 if body.status == "taken" else 1))  # pack count follows "taken"
     log.status = body.status
     log.snoozed_until = schedule.now() + timedelta(minutes=body.snooze_minutes) if body.status == "snoozed" else None
     taken_at = body.taken_at and (body.taken_at.astimezone(schedule.TZ) if body.taken_at.tzinfo else
@@ -345,3 +349,117 @@ def journal_delete(db: DB, jid: int):
         raise HTTPException(404, "Journal entry not found")
     db.delete(j)
     db.commit()
+
+
+# ---------- your data: export, restore, delete everything ----------
+
+EXPORT_FORMAT = "medbuddy-export"
+
+
+class ExportProduct(BaseModel):
+    id: int
+    brand_name: Text
+    dosage_form: Annotated[str, StringConstraints(max_length=50)]
+    route: Annotated[str, StringConstraints(max_length=50)]
+    composition_text: str | None = None
+    user_added: bool = False
+
+
+class ExportDose(BaseModel):
+    scheduled_for: datetime
+    status: Literal["taken", "skipped", "snoozed"]
+    snoozed_until: datetime | None = None
+    logged_at: datetime
+
+
+class ExportMed(BaseModel):
+    product: ExportProduct
+    status: Literal["active", "stopped"]
+    start_date: date
+    end_date: date | None = None
+    batch_no: Annotated[str, StringConstraints(max_length=50)] | None = None
+    expiry_date: date | None = None
+    dose_text: Annotated[str, StringConstraints(max_length=100)] | None = None
+    times: list[HHMM] = Field(default_factory=list, max_length=8)
+    doses_left: int | None = Field(None, ge=0, le=10000)
+    doses: list[ExportDose] = Field(default_factory=list)
+
+
+class Export(BaseModel):
+    format: Literal["medbuddy-export"]
+    version: Literal[1] = 1
+    medications: list[ExportMed] = Field(default_factory=list)
+    journal: list[JournalIn] = Field(default_factory=list)
+
+
+@app.get("/export")
+def export(db: DB):
+    """Everything personal, as one file the app saves or shares (it is also the backup that /import reads)."""
+    logs: dict[int, list[DoseLog]] = {}
+    for d in db.scalars(select(DoseLog).order_by(DoseLog.scheduled_for)):
+        logs.setdefault(d.medication_id, []).append(d)
+    meds = [{
+        "product": {"id": m.product.id, "brand_name": m.product.brand_name, "dosage_form": m.product.dosage_form,
+                    "route": m.product.route, "composition_text": m.product.composition_text,
+                    "user_added": m.product.user_added},
+        "status": m.status, "start_date": m.start_date.isoformat(), "end_date": m.end_date and m.end_date.isoformat(),
+        "batch_no": m.batch_no, "expiry_date": m.expiry_date and m.expiry_date.isoformat(), "dose_text": m.dose_text,
+        "times": m.times, "doses_left": m.doses_left,
+        "doses": [{"scheduled_for": d.scheduled_for.isoformat(), "status": d.status,
+                   "snoozed_until": d.snoozed_until and d.snoozed_until.isoformat(),
+                   "logged_at": d.logged_at.isoformat()} for d in logs.get(m.id, [])],
+    } for m in db.scalars(select(Medication).order_by(Medication.id))]
+    journal = [{"kind": j.kind, "event_date": j.event_date.isoformat(), "event_time": j.event_time, "title": j.title,
+                "place": j.place, "details": j.details} for j in db.scalars(select(JournalEvent).order_by(JournalEvent.id))]
+    return {"format": EXPORT_FORMAT, "version": 1, "exported_at": schedule.now().isoformat(),
+            "medications": meds, "journal": journal}
+
+
+def _wipe(db: Session):
+    db.execute(delete(DoseLog))
+    db.execute(delete(Medication))
+    db.execute(delete(JournalEvent))
+    db.execute(delete(Product).where(Product.user_added.is_(True)))
+
+
+@app.delete("/personal-data", status_code=204)
+def personal_data_delete(db: DB):
+    """Settings → Delete all my data: medicines, dose logs, journal and "Not listed" entries. The catalogue stays."""
+    _wipe(db)
+    db.commit()
+
+
+def _restore_product(db: Session, p: ExportProduct) -> Product | None:
+    """Same catalogue entry if it is still there; a typed-in entry comes back as typed. Never a look-alike guess."""
+    if p.user_added:
+        found = db.scalars(select(Product).filter_by(brand_name=p.brand_name, dosage_form=p.dosage_form, route=p.route,
+                                                     manufacturer=None)).first()
+        if found:
+            return found
+        new = Product(brand_name=p.brand_name, search_name=normalise(p.brand_name), dosage_form=p.dosage_form,
+                      route=p.route, composition_text=p.composition_text, verification_status=UNVERIFIED, user_added=True)
+        db.add(new)
+        db.flush()
+        return new
+    found = db.get(Product, p.id)
+    return found if found and found.brand_name == p.brand_name else None
+
+
+@app.post("/import")
+def import_(db: DB, body: Export):
+    """Restore a backup: replaces everything personal with the file's contents, in one transaction."""
+    _wipe(db)
+    skipped, n = [], 0
+    for em in body.medications:
+        p = _restore_product(db, em.product)
+        if p is None:
+            skipped.append(em.product.brand_name)
+            continue
+        m = Medication(product_id=p.id, **em.model_dump(exclude={"product", "doses", "times"}), times=sorted(set(em.times)))
+        db.add(m)
+        db.flush()
+        db.add_all(DoseLog(medication_id=m.id, **d.model_dump()) for d in em.doses)
+        n += 1
+    db.add_all(JournalEvent(**j.model_dump()) for j in body.journal)
+    db.commit()
+    return {"medications": n, "journal": len(body.journal), "skipped": skipped}

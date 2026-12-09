@@ -7,13 +7,13 @@ import { Card, GroupLabel, Icon, IconBubble, LoadState, MedToken, Notice, Pill, 
 import { Medication, ProductMatch, api } from '@/lib/api';
 import { useSettings } from '@/lib/settings';
 import { setFlow } from '@/lib/store';
-import { amount, fmtDate, fmtExpiry, radius, scaled, type, useColors } from '@/lib/theme';
+import { amount, clock, fmtDate, fmtExpiry, radius, scaled, type, useColors } from '@/lib/theme';
 
 type Filter = 'current' | 'past' | 'expiry';
 
 export default function MedicinesScreen() {
   const c = useColors();
-  const { textScale } = useSettings().settings;
+  const { textScale, lowStock } = useSettings().settings;
   const { data, error, loading, reload } = useLoad(useCallback(() => api.medications('all'), []));
   const [filter, setFilter] = useState<Filter>('current');
   const [q, setQ] = useState('');
@@ -48,8 +48,9 @@ export default function MedicinesScreen() {
             : current.map((m, i) => (
               <Row key={m.id} testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1 && !q.trim()}
                 label={m.product.brand_name} left={<MedToken id={m.id} form={m.product.dosage_form} size={40} />}
-                sub={m.times.length ? m.times.join(' · ') : 'When needed'}
-                right={m.batch_check.status === 'ALERT_FOUND' ? <Pill text="Batch alert" tone="red" /> : null}
+                sub={m.times.length ? m.times.map(clock).join(' · ') : 'When needed'}
+                right={m.batch_check.status === 'ALERT_FOUND' ? <Pill text="Batch alert" tone="red" />
+                  : m.doses_left != null && lowStock && m.doses_left <= lowStock ? <Pill text={`${m.doses_left} left`} tone="amber" /> : null}
                 onPress={() => router.push(`/medication/${m.id}`)} />
             ))}
         </View>
