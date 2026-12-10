@@ -31,8 +31,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="img/home-next.webp" fetchpriority="high">
-<link rel="stylesheet" href="site.css?v=2">
+<link rel="preload" as="image" href="img/home-today.webp" fetchpriority="high">
+<link rel="stylesheet" href="site.css?v=4">
 
 <script type="application/ld+json">
 {
@@ -101,7 +101,7 @@
         <p class="hero__lead rise" style="--d:4">MedBuddy rings like an alarm clock at every dose, finds your medicine among 312,000 Indian products, and keeps a timeline for your doctor.</p>
         <div class="hero__cta rise" style="--d:5">
           <a class="btn" href="https://play.google.com/store/apps/details?id=com.medbuddy.app" rel="noopener">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17l9.2-8.5z" fill="currentColor" opacity=".9"/><path d="M4 3.5l12.6 7.2-3.4 1.8zM4 20.5l12.6-7.2-3.4-1.8z" fill="currentColor" opacity=".6"/><path d="M16.6 10.7 20 12.6l-3.4 1.9-3.4-2z" fill="currentColor"/></svg>
+            <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M4.2 2.4 13.3 12l-9.1 9.6a1.6 1.6 0 0 1-.7-1.4V3.8c0-.6.3-1.1.7-1.4z"/><path fill="#34A853" d="M4.2 2.4c.5-.3 1.2-.3 1.8 0l10.7 6.1-3.4 3.5z"/><path fill="#EA4335" d="M4.2 21.6c.5.3 1.2.3 1.8 0l10.7-6.1-3.4-3.5z"/><path fill="#FBBC04" d="m16.7 8.5 3.3 1.9c1.3.7 1.3 2.5 0 3.2l-3.3 1.9-3.4-3.5z"/></svg></span>
             Get it on Google Play
           </a>
           <a class="btn btn--ghost" href="#how">See how it works</a>
@@ -111,7 +111,7 @@
 
       <div class="hero__art" data-tilt>
         <div class="phone phone--hero float">
-          <img src="img/home-next.webp" width="540" height="1200" alt="MedBuddy Home screen: next dose Pan 40 at 7:30 AM in 7 hours 28 minutes, with Taken and Skip buttons and the rest of the day's doses" fetchpriority="high">
+          <img src="img/home-today.webp" width="540" height="1200" alt="MedBuddy Home screen, Today view: a ring showing 4 of 5 doses taken, next Glycomet 500 at 20:00, and the list of doses taken today" fetchpriority="high">
         </div>
         <div class="chip chip--a" aria-hidden="true"><span class="chip__ico chip__ico--ok">✓</span><span><b>Glycomet 500</b><i>Taken at 08:30</i></span></div>
         <div class="chip chip--b" aria-hidden="true"><span class="chip__ico chip__ico--red">●</span><span><b>Batch alert</b><i>Pan 40 · PAN-0925</i></span></div>
@@ -230,6 +230,10 @@
         <p class="eyebrow eyebrow--ink">Dose reminders</p>
         <h2 id="alarm-h" class="alarm__h">An alarm, not a chime you'll miss.</h2>
         <p class="alarm__p">At dose time MedBuddy rings at alarm volume and fills the lock screen until you answer: Taken, Skip or Snooze 10 minutes. Quiet hours and meal times are yours to set.</p>
+        <button class="alarm__play" type="button" aria-pressed="false" data-alarm-play>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span data-alarm-label>Hear the alarm</span>
+        </button>
       </div>
       <div class="alarm__art" aria-hidden="true">
         <span class="pulse"></span><span class="pulse"></span><span class="pulse"></span>
@@ -301,7 +305,7 @@
   <div class="wrap">
     <div class="foot__cta">
       <h2 id="foot-h" class="h2">Your next dose is in good hands.</h2>
-      <a class="btn" href="https://play.google.com/store/apps/details?id=com.medbuddy.app" rel="noopener">Get it on Google Play</a>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.medbuddy.app" rel="noopener"><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M4.2 2.4 13.3 12l-9.1 9.6a1.6 1.6 0 0 1-.7-1.4V3.8c0-.6.3-1.1.7-1.4z"/><path fill="#34A853" d="M4.2 2.4c.5-.3 1.2-.3 1.8 0l10.7 6.1-3.4 3.5z"/><path fill="#EA4335" d="M4.2 21.6c.5.3 1.2.3 1.8 0l10.7-6.1-3.4-3.5z"/><path fill="#FBBC04" d="m16.7 8.5 3.3 1.9c1.3.7 1.3 2.5 0 3.2l-3.3 1.9-3.4-3.5z"/></svg></span>Get it on Google Play</a>
     </div>
     <div class="foot__links">
       <a href="#how">How it works</a><a href="#alarm">Reminders</a><a href="#timeline">Timeline</a><a href="#faq">Questions</a><a href="https://github.com/supritborkar16/MedBuddy/issues" rel="noopener">Contact</a>
@@ -311,6 +315,6 @@
   <p class="word" data-scroll="word" aria-hidden="true"><span>M</span><span>e</span><span>d</span><span>B</span><span>u</span><span>d</span><span>d</span><span>y</span></p>
 </footer>
 
-<script src="site.js?v=2" defer></script>
+<script src="site.js?v=3" defer></script>
 </body>
 </html>
