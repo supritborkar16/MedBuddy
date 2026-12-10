@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -8,6 +9,11 @@ import { useColors } from '@/lib/theme';
 
 /** Hidden: tap Version 7 times in Settings. The server address users never need to see. */
 export default function DeveloperScreen() {
+  if (!__DEV__) return <Redirect href="/" />; // a deep link must not open it in a release build
+  return <Developer />;
+}
+
+function Developer() {
   const c = useColors();
   const [conn, setConn] = useState<{ ok: boolean; text: string } | null>(null);
 

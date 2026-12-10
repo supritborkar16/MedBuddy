@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 
+import { failed } from './failures';
 import { setDisplay } from './theme';
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'bedtime';
@@ -91,7 +92,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings(next);
     try {
       await AsyncStorage.setItem(KEY, JSON.stringify(next));
+      delete failed.settings;
     } catch (e) {
+      failed.settings = true;
       console.warn('Settings not saved', e);
     }
   };

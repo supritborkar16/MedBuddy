@@ -1,5 +1,5 @@
 context platform=android
-# Regression for docs/bug-reports/2026-12-03-keyboard-hides-inputs: times and expiry come from pickers, and the
+# Regression for the 3 Dec 2026 "keyboard hides inputs" bug: times and expiry come from pickers, and the
 # fields below the keyboard stay reachable. Nothing is saved, so the database is not changed.
 open host.exp.exponent ${APP_URL} --relaunch
 wait 'label="Medicines"' 30000

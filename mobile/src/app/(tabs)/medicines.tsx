@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
-import { Card, GroupLabel, Icon, IconBubble, LoadState, MedToken, Notice, Pill, Row, Screen, Segmented, T, Token, formOf, useLoad } from '@/components/ui';
+import { Card, GroupLabel, Icon, IconBubble, LoadState, MedToken, Notice, Pill, Rise, Row, Screen, Segmented, T, Token, formOf, useLoad } from '@/components/ui';
 import { Medication, ProductMatch, api } from '@/lib/api';
 import { useSettings } from '@/lib/settings';
 import { setFlow } from '@/lib/store';
@@ -46,12 +46,12 @@ export default function MedicinesScreen() {
         <View>
           {current.length === 0 && !q ? <T v="callout" color={c.fg2} style={st.empty}>No current medicines. Search above to add one.</T>
             : current.map((m, i) => (
-              <Row key={m.id} testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1 && !q.trim()}
+              <Rise key={m.id} i={i}><Row testID={`med-${m.product.brand_name}`} title={m.product.brand_name} last={i === current.length - 1 && !q.trim()}
                 label={m.product.brand_name} left={<MedToken id={m.id} form={m.product.dosage_form} size={40} />}
                 sub={m.times.length ? m.times.map(clock).join(' · ') : 'When needed'}
                 right={m.batch_check.status === 'ALERT_FOUND' ? <Pill text="Batch alert" tone="red" />
                   : m.doses_left != null && lowStock && m.doses_left <= lowStock ? <Pill text={`${m.doses_left} left`} tone="amber" /> : null}
-                onPress={() => router.push(`/medication/${m.id}`)} />
+                onPress={() => router.push(`/medication/${m.id}`)} /></Rise>
             ))}
         </View>
       )}
@@ -173,7 +173,7 @@ function FirstToExpire({ m }: { m: Medication }) {
 }
 
 const st = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 16, minHeight: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.button, borderWidth: 1, paddingHorizontal: 16, minHeight: 48 },
   input: { flex: 1, paddingVertical: 10 },
   empty: { paddingVertical: 14 },
   bar: { height: 5, borderRadius: 4, overflow: 'hidden', marginTop: 4 },

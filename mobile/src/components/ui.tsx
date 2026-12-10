@@ -7,15 +7,18 @@ import {
   Server, Settings as Gear, Share, Share2, ShieldAlert, Smartphone, Sparkles, Star, Stethoscope, Store, Sun, Trash2, Type, Upload, User,
   Utensils, Volume2, X,
 } from 'lucide-react-native';
-import { ReactNode, useCallback, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, PressableProps, RefreshControl, ScrollView, StyleProp,
   StyleSheet, Text, TextInput, TextInputProps, TextProps, TextStyle, View, ViewStyle,
 } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Reanimated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, Ellipse, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { useTabInset } from '@/components/TabBar';
+import { SLIDE, useTabInset } from '@/components/TabBar';
 import { useSettings } from '@/lib/settings';
 import { CRIMSON, medColor, radius, scaled, space, type, useColors } from '@/lib/theme';
 
@@ -74,16 +77,27 @@ export function Tap({ style, dip = 0.97, onPressIn, onPressOut, ...p }: Omit<Pre
   );
 }
 
-/** Each time a screen gains focus its content fades in and rises 10 px (260 ms). */
+/** Each time a screen gains focus its content fades in and rises 16 px (320 ms). */
 function useEntrance() {
   const [v] = useState(() => new Animated.Value(0));
   const still = useSettings().settings.reduceMotion;
   useFocusEffect(useCallback(() => {
     if (still) { v.setValue(1); return; } // Settings → Reduce motion
     v.setValue(0);
-    Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [v, still]));
-  return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] };
+  return { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] };
+}
+
+/** A list row that fades in and rises 12 px when it mounts, each one 45 ms after the one above it. */
+export function Rise({ i = 0, children }: { i?: number; children: ReactNode }) {
+  const [v] = useState(() => new Animated.Value(0));
+  const still = useSettings().settings.reduceMotion;
+  useEffect(() => {
+    if (still) { v.setValue(1); return; }
+    Animated.timing(v, { toValue: 1, duration: 340, delay: Math.min(i, 12) * 45, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [v, still, i]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>{children}</Animated.View>;
 }
 
 // ---------- dose token: the form's glyph on the colour picked for that medicine ----------
@@ -294,7 +308,7 @@ export function Button({ title, onPress, testID, kind = 'primary', disabled, bus
       accessibilityState={{ disabled: !!(disabled || busy) }} disabled={disabled || busy} onPress={onPress}
       style={[s.button, small && s.buttonSmall, red ? { boxShadow: `0 8px 20px -8px ${c.glow}` } : { backgroundColor: c.fill, borderColor: c.sep, borderWidth: 1 },
         { opacity: disabled ? 0.4 : 1 }]}>
-      {red ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} /> : null}
+      {red ? <LinearGradient colors={CRIMSON} style={[StyleSheet.absoluteFill, { borderRadius: small ? 12 : radius.button }]} /> : null}
       {busy ? <ActivityIndicator color={fg} /> : (
         <>
           {icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
@@ -323,24 +337,67 @@ export function Chip({ text, on, onPress, testID, label, role = 'radio', icon, s
   );
 }
 
-/** Segmented filter or switch: equal parts in one rounded track (Current / Past / Expiry, Next dose / Today). */
+/** Segmented filter or switch: parts in one rounded track (Current / Past / Expiry, Next dose / Today). A lit block
+ * slides under the picked part on the UI thread, and can be dragged sideways; letting go picks the part under it. */
 export function Segmented<K extends string>({ options, value, onChange, testID, compact }: {
   options: [K, string][]; value: K | ''; onChange: (k: K) => void; testID: string; compact?: boolean; // '' = none picked yet
 }) {
   const c = useColors();
+  const still = useSettings().settings.reduceMotion;
+  const n = options.length;
+  const picked = options.findIndex(([k]) => k === value); // -1: none picked, no block
+  const [boxes, setBoxes] = useState<{ x: number; w: number }[]>([]);
+  const xs = useSharedValue<number[]>([]), ws = useSharedValue<number[]>([]);
+  const pos = useSharedValue(Math.max(picked, 0)), from = useSharedValue(0);
+  useEffect(() => {
+    if (picked >= 0) pos.set(still ? picked : withSpring(picked, SLIDE));
+  }, [picked, still, pos]);
+  const measured = boxes.length === n && boxes.every(Boolean);
+  useEffect(() => { if (measured) { xs.set(boxes.map((b) => b.x)); ws.set(boxes.map((b) => b.w)); } }, [boxes, measured, xs, ws]);
+
+  const pick = (i: number) => { const k = options[i][0]; if (k !== value) onChange(k); else pos.set(withSpring(i, SLIDE)); };
+  const pan = usePanGesture({
+    enabled: picked >= 0 && measured,
+    activeOffsetX: [-8, 8],
+    failOffsetY: [-14, 14],
+    onActivate: () => { 'worklet'; from.set(pos.value); },
+    onUpdate: (e) => {
+      'worklet';
+      const avg = ws.value.reduce((a, b) => a + b, 0) / Math.max(ws.value.length, 1);
+      if (avg) pos.set(Math.min(Math.max(from.value + e.translationX / avg, 0), n - 1));
+    },
+    onDeactivate: () => {
+      'worklet';
+      const r = Math.round(pos.value);
+      pos.set(withSpring(r, SLIDE));
+      scheduleOnRN(pick, r);
+    },
+  });
+  const block = useAnimatedStyle(() => {
+    if (xs.value.length !== n) return { opacity: 0 };
+    const idx = xs.value.map((_, i) => i);
+    return { opacity: 1, width: interpolate(pos.value, idx, ws.value, Extrapolation.CLAMP),
+      transform: [{ translateX: interpolate(pos.value, idx, xs.value, Extrapolation.CLAMP) }] };
+  });
   return (
-    <View accessibilityRole="tablist" style={[s.seg, compact && s.segCompact, { backgroundColor: c.fill, borderColor: compact ? 'transparent' : c.sep }]}>
-      {options.map(([k, label]) => {
-        const on = k === value;
-        return (
-          <Pressable key={k} testID={`${testID}-${k}`} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            accessibilityLabel={label} onPress={() => onChange(k)}
-            style={[s.segItem, compact && s.segItemCompact, on && { backgroundColor: c.fill2 }]}>
-            <T v={compact ? 'caption' : 'footnote'} color={on ? c.fg : c.fg2} style={on && { fontFamily: type.headline.fontFamily }}>{label}</T>
-          </Pressable>
-        );
-      })}
-    </View>
+    <GestureDetector gesture={pan}>
+      <View accessibilityRole="tablist" style={[s.seg, compact && s.segCompact, { backgroundColor: c.fill, borderColor: compact ? 'transparent' : c.sep }]}>
+        {picked >= 0 ? (
+          <Reanimated.View pointerEvents="none" style={[s.segBlock, { top: compact ? 3 : 4, bottom: compact ? 3 : 4, backgroundColor: c.fill2 }, block]} />
+        ) : null}
+        {options.map(([k, label], i) => {
+          const on = k === value;
+          return (
+            <Pressable key={k} testID={`${testID}-${k}`} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              accessibilityLabel={label} onPress={() => onChange(k)}
+              onLayout={(e) => { const { x, width } = e.nativeEvent.layout; setBoxes((bs) => { const nb = [...bs]; nb[i] = { x, w: width }; return nb; }); }}
+              style={[s.segItem, compact && s.segItemCompact]}>
+              <T v={compact ? 'caption' : 'footnote'} color={on ? c.fg : c.fg2} style={on && { fontFamily: type.headline.fontFamily }}>{label}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -415,14 +472,15 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12, minHeight: 56 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 9, minHeight: 24, paddingVertical: 2, alignSelf: 'flex-start' },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  button: { borderRadius: radius.pill, paddingHorizontal: space.xl, minHeight: 50, flexDirection: 'row', gap: space.sm,
+  button: { borderRadius: radius.button, paddingHorizontal: space.xl, minHeight: 50, flexDirection: 'row', gap: space.sm,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  buttonSmall: { minHeight: 36, paddingHorizontal: 14, gap: 4 },
+  buttonSmall: { minHeight: 36, paddingHorizontal: 14, gap: 4, borderRadius: 12 },
   chip: { borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: space.lg, minHeight: 40, flexDirection: 'row', gap: 6,
     alignItems: 'center', justifyContent: 'center' },
   chipSmall: { paddingHorizontal: 8, minHeight: 32 },
   seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, borderWidth: 1 },
   segCompact: { alignSelf: 'flex-start', padding: 3, gap: 2 },
+  segBlock: { position: 'absolute', left: 0, borderRadius: radius.pill },
   segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 34, borderRadius: radius.pill },
   segItemCompact: { flex: 0, paddingHorizontal: 12, minHeight: 28 },
   inputBox: { borderRadius: radius.md, borderWidth: 1 },

@@ -5,6 +5,7 @@ import { Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ConfirmProvider } from '@/components/Confirm';
 import { Button, IconBubble, T } from '@/components/ui';
@@ -14,7 +15,7 @@ import { SettingsProvider, useSettings } from '@/lib/settings';
 import { useColors, useNavTheme } from '@/lib/theme';
 
 export default function RootLayout() {
-  return <SettingsProvider><Root /></SettingsProvider>;
+  return <GestureHandlerRootView style={{ flex: 1 }}><SettingsProvider><Root /></SettingsProvider></GestureHandlerRootView>;
 }
 
 function Root() {

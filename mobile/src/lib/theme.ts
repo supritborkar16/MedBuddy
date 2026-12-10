@@ -36,7 +36,7 @@ export function medColor(id: number, chosen?: Record<string, string>) {
 /** 4-pt spacing scale. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 /** Small 14 · card 22 · pills and buttons round. */
-export const radius = { sm: 10, md: 14, lg: 22, sheet: 28, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, button: 16, lg: 22, sheet: 28, pill: 999 } as const; // button: soft square, the app's shape for actions and the search box
 
 export const font = {
   regular: 'HostGrotesk_400Regular', medium: 'HostGrotesk_500Medium',

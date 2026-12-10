@@ -30,20 +30,30 @@ function Wheel({ col, value, onChange, testID }: {
   const copies = col.loop ? COPIES : 1;
   const mid = Math.floor(copies / 2) * n; // first row of the middle copy
   const index = Math.max(0, col.options.findIndex((o) => o.value === value));
-  const last = useRef(index);
-  const [y] = useState(() => new Animated.Value((mid + index) * ITEM));
+  const last = useRef(index); // last row reported to onChange
+  const ticked = useRef(index); // last row that ticked; ticks run ahead of reports while the wheel spins
+  const [start] = useState((mid + index) * ITEM); // where the wheel opens; fixed so later values don't move it
+  const [y] = useState(() => new Animated.Value(start));
   const snapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
-    const t = setTimeout(() => ref.current?.scrollTo({ y: (mid + index) * ITEM, animated: false }), 0);
+    // A programmatic jump doesn't always reach the native onScroll event, which left every row dimmed as if off-centre.
+    const t = setTimeout(() => { ref.current?.scrollTo({ y: start, animated: false }); y.setValue(start); }, 0);
     return () => { clearTimeout(t); clearTimeout(snapTimer.current); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only position on open; later moves come from the user
   }, []);
   const rowAt = (off: number) => Math.min(n * copies - 1, Math.max(0, Math.round(off / ITEM)));
+  const tick = (r: number) => {
+    const i = r % n;
+    if (i === ticked.current) return;
+    ticked.current = i;
+    if (settings.haptics) Haptics.selectionAsync().catch(() => {});
+  };
+  // Report only once the wheel rests: a state update per passing row re-rendered every row and stuttered the spin.
   const pick = (r: number) => {
+    tick(r);
     const i = r % n;
     if (i === last.current) return;
     last.current = i;
-    if (settings.haptics) Haptics.selectionAsync().catch(() => {});
     onChange(col.options[i].value);
   };
   // Come to rest exactly on a row. A looping wheel then jumps (invisibly) to the same row in the middle copy.
@@ -55,9 +65,9 @@ function Wheel({ col, value, onChange, testID }: {
     else if (Math.abs(off - r * ITEM) > 0.5) ref.current?.scrollTo({ y: r * ITEM, animated: true });
   };
   const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true }));
-  // Tick and report as each row passes the middle (re-subscribed each render so it sees the latest props).
+  // Tick as each row passes the middle (re-subscribed each render so it sees the latest props).
   useEffect(() => {
-    const id = y.addListener(({ value: off }) => pick(rowAt(off)));
+    const id = y.addListener(({ value: off }) => tick(rowAt(off)));
     return () => y.removeListener(id);
   });
   const fade = c.sheet;
@@ -67,7 +77,10 @@ function Wheel({ col, value, onChange, testID }: {
       <View style={{ height: ITEM * ROWS }}>
         <View pointerEvents="none" style={[st.band, { backgroundColor: c.fill2 }]} />
         <Animated.ScrollView ref={ref} testID={testID} nestedScrollEnabled showsVerticalScrollIndicator={false}
-          snapToInterval={ITEM} decelerationRate="fast" scrollEventThrottle={16} onScroll={onScroll}
+          snapToInterval={ITEM} scrollEventThrottle={16} onScroll={onScroll}
+          // Between "fast" (0.9, stopped dead) and "normal" (0.985 on Android, ran on too long).
+          decelerationRate={0.95}
+          contentOffset={{ x: 0, y: start }} // open on the value, not on row 0
           onScrollBeginDrag={() => clearTimeout(snapTimer.current)}
           onMomentumScrollBegin={() => clearTimeout(snapTimer.current)}
           // A slow release has no momentum phase: snap shortly after, unless a fling starts first.
@@ -91,7 +104,7 @@ function Wheel({ col, value, onChange, testID }: {
                 accessibilityState={{ selected: on }} accessibilityLabel={`${col.label} ${o.label}`}
                 onPress={() => { ref.current?.scrollTo({ y: r * ITEM, animated: true }); pick(r); }}
                 style={st.item}>
-                <Animated.Text style={[type.monoBig, drum, { color: on ? c.fg : c.fg2, fontSize: 22, lineHeight: 28 }]}>{o.label}</Animated.Text>
+                <Animated.Text style={[type.monoBig, drum, { color: c.fg, fontSize: 22, lineHeight: 28 }]}>{o.label}</Animated.Text>
               </Pressable>
             );
           })}

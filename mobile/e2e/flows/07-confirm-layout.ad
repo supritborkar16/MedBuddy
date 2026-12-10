@@ -1,5 +1,5 @@
 context platform=android
-# Regression walk for issues #5, #7 and #8 (docs/bug-reports/2026-12-03-*): the confirm screen for a long kit reaches the
+# Regression walk for issues #5, #7 and #8: the confirm screen for a long kit reaches the
 # Add button, back is reachable again after scrolling, and the title is back on top. Read-only: nothing is saved.
 # Layout itself (clipping under the status bar, one-line label, spacing) is checked by the before/after screenshots.
 open host.exp.exponent ${APP_URL} --relaunch
