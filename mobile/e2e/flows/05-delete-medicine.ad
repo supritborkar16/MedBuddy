@@ -11,6 +11,7 @@ wait 'id="result-Crocin Advance"' 10000
 press 'id="result-Crocin Advance"'
 wait 'id="confirm-ingredients"' 10000
 press 'id="confirm-ingredients"'
+scroll down --until 'id="add-and-check"'
 wait 'id="add-and-check"' 10000
 press 'id="add-and-check"'
 wait 'id="summary-screen"' 15000

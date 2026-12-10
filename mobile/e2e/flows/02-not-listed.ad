@@ -17,6 +17,7 @@ press 'id="unlisted-continue"'
 wait 'text="Composition you entered"' 10000
 wait 'id="confirm-ingredients"' 10000
 press 'id="confirm-ingredients"'
+scroll down --until 'id="add-and-check"'
 wait 'id="add-and-check"' 10000
 press 'id="add-and-check"'
 wait 'id="summary-screen"' 15000
