@@ -36,6 +36,12 @@ def test_no_interaction_checker_in_the_app():
     assert not hits, hits
 
 
+
+def test_no_streaks():
+    # 10 Dec 2026: a dose "streak" turns medicine into a game to keep winning; the timeline shows taken / missed only.
+    hits = [where for where, line in [*code_lines(MOBILE, "*.ts", "*.tsx"), *code_lines(BACKEND, "*.py")] if re.search(r"streak", line, re.I)]
+    assert not hits, hits
+
 def test_batch_outcomes_match_between_api_and_app():
     ts = (MOBILE / "lib" / "api.ts").read_text(encoding="utf-8")
     union = re.search(r"type BatchStatus = ([^;]+);", ts).group(1)

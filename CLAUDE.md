@@ -47,10 +47,10 @@ each press/fill. `npm run e2e` refuses to reset anything but a `*test*` database
 
 ## Data
 
-`indian_medicine_data.csv` (~254k rows, github.com/junioralive/Indian-Medicine-Dataset, unclear licence, has errors)
-in `data/raw/india_medicines/`, imported by `app/catalogue.py` as 243,537 UNVERIFIED products. It keeps at most two
-composition parts, so 3+-drug products are cut short. A larger catalogue (~182k products, mostly scraped from 1mg) is in
-Supabase project `lrordyuqvuzchryvagel`; it is not wired into the app yet. The seed (`app/seed.py`) holds 55 molecules, 20 herbs, ~80 brands
+The catalogue is the merged set in `..\Scraping\dataset\indian_medicines.db` (~312k products, full compositions;
+its README has provenance and licence, which is still undecided for a store release), imported by `app/catalogue.py`
+as UNVERIFIED products with source `CATALOGUE`. No outside site's name is stored or shown. Supabase project
+`lrordyuqvuzchryvagel` holds an older, smaller copy that the app does not use. The seed (`app/seed.py`) holds 55 molecules, 20 herbs, ~80 brands
 and 9 classical formulations, all unverified until a pharmacist checks them. Batch alerts in the seed are SYNTHETIC.
 
 ## Run (Windows, repo root, one terminal each)
@@ -62,6 +62,8 @@ cd backend && python -m venv .venv && .venv\Scripts\pip install -r requirements.
 .venv\Scripts\python -m app.catalogue                  # optional, ~80 s
 .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 .venv\Scripts\python -m pytest -q
+docker build -t medbuddy-api backend                 # hosted API: set DATABASE_URL + MEDBUDDY_API_TOKEN; app
+                                                       # build gets EXPO_PUBLIC_API_URL + EXPO_PUBLIC_API_TOKEN
 cd mobile && npm install && npx expo start             # then: npx tsc --noEmit ; npx expo lint
 npm run e2e                                            # API must run with DATABASE_URL=...medbuddy_test
 ```

@@ -115,3 +115,11 @@ def test_sources_lists_imported_datasets(client):
     rows = client.get("/sources").json()
     assert {"source": "MEDBUDDY_SEED", "version": "dev-batch-1"} in [{k: r[k] for k in ("source", "version")} for r in rows]
     assert all(r["imported_at"] and "licence_note" in r for r in rows)
+
+
+def test_catalogue_names_no_outside_site():
+    import inspect
+
+    from app import catalogue, main
+    for text in (inspect.getsource(catalogue), inspect.getsource(main), catalogue.LICENCE):
+        assert "junioralive" not in text.lower() and "1mg" not in text.lower(), "name no outside site in code or data"

@@ -54,7 +54,9 @@ def search(db: Session, query: str, limit: int = 5) -> list[dict]:
     if len(n) < 2:
         return []
     # 1-2. Exact: brand name, or a product containing an ingredient called exactly this.
-    exact = {p: 1.0 for p in db.scalars(select(Product.id).where(Product.search_name == n))}
+    # "AKT2" on a strip is stored as "akt 2": try the letter/digit-split spelling as an exact name too.
+    spaced = re.sub(r"([a-z])(\d)", r"\1 \2", n)
+    exact = {p: 1.0 for p in db.scalars(select(Product.id).where(Product.search_name.in_({n, spaced})))}
     exact |= {p: 0.99 for p in _products_with(db, _ingredient_ids(db, n, fuzzy=False)) if p not in exact}
     match_type = "exact"
     scores = exact
@@ -81,7 +83,7 @@ def product_out(p: Product) -> dict:
     return {
         "id": p.id, "brand_name": p.brand_name, "strength_text": p.strength_text, "dosage_form": p.dosage_form,
         "route": p.route, "manufacturer": p.manufacturer, "verification_status": p.verification_status,
-        "composition_text": p.composition_text, "source": p.source,
+        "composition_text": p.composition_text, "source": "catalogue" if p.source else None,  # never name the outside list
         "ingredients": [{"ingredient_id": pi.ingredient_id, "name": pi.ingredient.canonical_name,
                          "system": pi.ingredient.system,
                          "amount": float(pi.amount) if pi.amount is not None else None,

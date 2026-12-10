@@ -1,8 +1,13 @@
-"""MedBuddy API. Run: uvicorn app.main:app --reload --host 0.0.0.0"""
+"""MedBuddy API. Run: uvicorn app.main:app --reload --host 0.0.0.0
+
+Hosted: set MEDBUDDY_API_TOKEN (every route but /health then needs "Authorization: Bearer <token>") and, only if a
+browser page calls the API, MEDBUDDY_CORS_ORIGINS (comma-separated). The phone app needs no CORS."""
+import os
+import secrets
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import delete, or_, select
@@ -17,9 +22,24 @@ from .models import (
     ProductIngredient,
 )
 
-app = FastAPI(title="MedBuddy")
-# shortcut: open CORS and no auth for a single-user local prototype, lock down before any deployment
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+def require_token(request: Request):
+    """One shared token for the one user's server. Unset (local dev) leaves the API open, as before."""
+    token = os.environ.get("MEDBUDDY_API_TOKEN")
+    if not token or request.url.path == "/health":
+        return
+    sent = request.headers.get("authorization", "")
+    if not secrets.compare_digest(sent.encode(), f"Bearer {token}".encode()):
+        raise HTTPException(401, "Missing or wrong API token")
+
+
+# shortcut: one token for the whole server, so one hosted server holds one person's data; per-user accounts are
+# needed before many people share a server.
+app = FastAPI(title="MedBuddy", dependencies=[Depends(require_token)])
+_origins = [o.strip() for o in os.environ.get("MEDBUDDY_CORS_ORIGINS", "").split(",") if o.strip()]
+if _origins:
+    app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["*"], allow_headers=["*"])
 
 DB = Annotated[Session, Depends(get_db)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -66,8 +86,11 @@ def health():
 @app.get("/sources")
 def sources(db: DB):
     """Every imported dataset (seed, catalogue, batch alerts) with its version, for Settings."""
-    return [{"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(),
-             "licence_note": d.licence_note} for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
+    return [_source_out(d) for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
+
+
+def _source_out(d: DatasetVersion) -> dict:
+    return {"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(), "licence_note": d.licence_note}
 
 
 # ---------- catalogue ----------
@@ -122,7 +145,7 @@ class Verify(BaseModel):
 
 @app.post("/review-queue/{pid}/verify")
 def review_verify(db: DB, pid: int, body: Verify):
-    """Reviewer maps the typed composition to catalogue ingredients. shortcut: no reviewer auth yet."""
+    """Reviewer maps the typed composition to catalogue ingredients. Guarded by the server's API token."""
     p = _product(db, pid)
     ids = [i.ingredient_id for i in body.ingredients]
     if len(set(ids)) != len(ids) or len(db.scalars(select(Ingredient.id).where(Ingredient.id.in_(ids))).all()) != len(ids):

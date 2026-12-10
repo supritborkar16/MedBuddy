@@ -62,7 +62,7 @@ export const DOCS = {
   credits: {
     title: 'Data credits',
     sections: [
-      { h: 'Indian Medicine Dataset', p: 'Brand names and compositions of Indian medicines, from the Indian-Medicine-Dataset project on GitHub (junioralive). It is an unofficial online list with known errors and an unclear licence, so every entry from it is shown as Unverified.' },
+      { h: 'MedBuddy medicine catalogue', p: 'Brand names and compositions of Indian medicines, collected from public listings. It can contain errors, so every entry from it is shown as Unverified.' },
       { h: 'MedBuddy starter list', p: 'About 55 molecules, 20 herbs, 80 brands and 9 classical formulations entered by the MedBuddy team, waiting for a pharmacist to check them.' },
       { h: 'Batch alerts', p: 'The batch alerts in this version are test records made up for development. Real alerts will name their regulator source, record number and dataset version.' },
     ],

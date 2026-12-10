@@ -127,7 +127,7 @@ export function MedForm({ value, onChange }: { value: MedFormValue; onChange: (v
           set({ times, ...(pickMeal ? { dose_text: withMeal(value.dose_text, pickMeal) } : {}) });
         }}>
         <View style={s.meals} accessibilityRole="radiogroup">
-          {(Object.keys(MEAL_TEXT) as Meal[]).map((k) => {
+          {(['before', 'after'] as Meal[]).map((k) => { /* "with food" is still read from older dose text, no longer offered */
             const on = pickMeal === k;
             return (
               <Pressable key={k} testID={`time-picker-meal-${k}`} accessibilityRole="radio" accessibilityState={{ selected: on }}

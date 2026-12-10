@@ -47,3 +47,14 @@ def test_ayurvedic_by_sanskrit_and_common_name(db):
 
 def test_short_or_empty_query(db):
     assert search(db, "") == [] and search(db, "a") == []
+
+
+def test_name_typed_without_space_finds_the_exact_product(db):
+    # "AKT2" on the strip is "Akt 2 Tablet" in the catalogue; it must not rank AKT-4 Kit above it.
+    from app.models import UNVERIFIED, Product
+    db.add(Product(brand_name="Akt 2 Tablet", search_name="akt 2", dosage_form="tablet", route="oral",
+                   verification_status=UNVERIFIED, source="X"))
+    db.commit()
+    for q in ("AKT2", "akt2 tablet", "akt 2"):
+        r = search(db, q)
+        assert names(r) == ["Akt 2 Tablet"] and r[0]["match_type"] == "exact", q

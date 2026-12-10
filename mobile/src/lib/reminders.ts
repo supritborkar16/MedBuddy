@@ -4,6 +4,7 @@ import type * as NotificationsModule from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { api, Medication } from './api';
+import { failed } from './failures';
 import { loadSettings, Settings } from './settings';
 
 const CHANNEL = 'doses';
@@ -113,7 +114,9 @@ export async function checkStock() {
       });
     }
     await AsyncStorage.setItem(LOW_KEY, JSON.stringify(low.map((m) => m.id)));
+    delete failed.stock;
   } catch (e) {
+    failed.stock = true;
     console.warn('Stock check failed', e);
   }
 }
@@ -132,6 +135,7 @@ export async function testReminder() {
 /** Re-create one daily local reminder per medication time. Deterministic: mirrors the server schedule. */
 export async function syncReminders(): Promise<boolean> {
   if (!Notifications) return false;
+  delete failed.sync; // set again below if this run fails
   try {
     const settings = await loadSettings();
     if (!settings.reminders) { // turned off in Settings: clear, and don't ask for permission
@@ -168,19 +172,23 @@ export async function syncReminders(): Promise<boolean> {
         });
       }
     }
-    console.log(`[reminders] scheduled ${(await Notifications.getAllScheduledNotificationsAsync()).length}`);
     return true;
   } catch (e) {
+    failed.sync = true;
     console.warn('Reminder sync failed', e); // reminders are best-effort; the in-app schedule stays the source of truth
     return false;
   }
 }
 
-export type Problem = { key: 'notifications' | 'battery' | 'fullscreen'; title: string; sub: string; fix: () => void };
+export type Problem = { key: 'notifications' | 'battery' | 'fullscreen' | 'sync' | 'stock' | 'settings'; title: string; sub: string;
+  fix: () => unknown };
 
 /** What will stop reminders from ringing on this phone, for the warning at the top of Settings. */
 export async function reminderProblems(alarm: boolean, openAppSettings: () => void): Promise<Problem[]> {
   const out: Problem[] = [];
+  if (failed.sync) out.push({ key: 'sync', title: 'Reminders were not scheduled', sub: 'MedBuddy could not reach the server. Tap to try again.', fix: syncReminders });
+  if (failed.stock) out.push({ key: 'stock', title: 'Could not check what is running low', sub: 'Tap to try again.', fix: checkStock });
+  if (failed.settings) out.push({ key: 'settings', title: 'Your last settings change was not saved', sub: 'Change it again to retry.', fix: () => {} });
   if (Notifications && (await Notifications.getPermissionsAsync().catch(() => null))?.status !== 'granted') {
     out.push({ key: 'notifications', title: 'Notifications are off for MedBuddy', sub: 'Reminders cannot show. Tap to allow them.',
       fix: openAppSettings });

@@ -1,15 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { LayoutAnimation, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Defs, FeGaussianBlur, Filter, G, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { useConfirm } from '@/components/Confirm';
 import { CLOCK } from '@/components/MedForm';
 import { useTabInset } from '@/components/TabBar';
 import { PickerSheet } from '@/components/WheelPicker';
-import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, Screen, Segmented, T, Token, useLoad } from '@/components/ui';
+import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, Rise, Screen, Segmented, T, Tap, Token, useLoad } from '@/components/ui';
 import { Dose, api } from '@/lib/api';
 import { answered } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
@@ -27,26 +27,59 @@ const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).pad
 const keyOf = (d: Dose) => `${d.medication_id}-${d.time}`;
 const hhmm = (iso: string | null) => (iso ? iso.slice(11, 16) : ''); // API times are already in the dose's zone
 
-/** Today's doses as a ring of segments, the taken ones lit (the readiness-dial idea). */
+/** Today's doses as a ring of segments, the taken ones lit and glowing (after Whoop's recovery ring: the number leads,
+ * centred on the ring). Sized from the screen width so it fits small phones and never crowds big ones. */
 function Dial({ taken, total, c }: { taken: number; total: number; c: Colors }) {
-  const n = Math.max(total, 1), size = 200, r = 82, cx = size / 2, cy = size / 2;
-  const sweep = 270, start = 135, gap = n > 1 ? 6 : 0;
+  const width = useWindowDimensions().width;
+  const size = Math.round(Math.min(Math.max(width - 120, 180), 260));
+  const n = Math.max(total, 1), cx = size / 2, cy = size / 2, sw = size * 0.055, r = size / 2 - sw * 1.6;
+  const sweep = 270, start = 135;
+  const gap = n > 1 ? 4 + ((sw / r) * 180) / Math.PI : 0; // degrees; round caps eat half the stroke at each end
   const pt = (deg: number) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
+  const arc = (i: number) => {
+    const a0 = start + (sweep / n) * i + gap / 2, a1 = start + (sweep / n) * (i + 1) - gap / 2;
+    const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+    return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+  };
+  const lit = total ? Math.min(taken / total, 1) : 0;
+  const h = size * 0.86;
   return (
-    <Svg width={size} height={size * 0.86} viewBox={`0 0 ${size} ${size * 0.86}`}>
-      {Array.from({ length: n }, (_, i) => {
-        const a0 = start + (sweep / n) * i + gap / 2, a1 = start + (sweep / n) * (i + 1) - gap / 2;
-        const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
-        return <Path key={i} d={`M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`} fill="none" strokeWidth={12}
-          stroke={i < taken ? c.red : c.fill2} />;
-      })}
-    </Svg>
+    <View style={{ width: size, height: h }} accessible accessibilityLabel={`${taken} of ${total} doses taken today`}>
+      <Svg width={size} height={h} viewBox={`0 0 ${size} ${h}`}>
+        <Defs>
+          <RadialGradient id="core" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={c.red} stopOpacity={0.08 + 0.22 * lit} />
+            <Stop offset="1" stopColor={c.red} stopOpacity={0} />
+          </RadialGradient>
+          {/* A real blur, so the light falls off smoothly instead of in two hard-edged bands. */}
+          <Filter id="glow" filterUnits="userSpaceOnUse" x={0} y={0} width={size} height={h}>
+            <FeGaussianBlur stdDeviation={sw * 0.9} />
+          </Filter>
+        </Defs>
+        <Circle cx={cx} cy={cy} r={r} fill="url(#core)" />
+        <G filter="url(#glow)">
+          {Array.from({ length: Math.min(taken, n) }, (_, i) => (
+            <Path key={i} d={arc(i)} fill="none" strokeLinecap="round" strokeWidth={sw * 1.5} stroke={c.red} strokeOpacity={0.6} />
+          ))}
+        </G>
+        {Array.from({ length: n }, (_, i) => (
+          <Path key={i} d={arc(i)} fill="none" strokeLinecap="round" strokeWidth={sw} stroke={i < taken ? c.red2 : c.fill2} />
+        ))}
+      </Svg>
+      <View pointerEvents="none" style={[st.dialMid, { height: size }]}>
+        <T style={[type.hero, { fontSize: size * 0.3, lineHeight: size * 0.34 }]} numberOfLines={1}>
+          {taken}<T v="title2" color={c.fg2}> / {total}</T>
+        </T>
+        <T v="footnote" color={c.fg2} numberOfLines={1}>taken today</T>
+      </View>
+    </View>
   );
 }
 
 export default function HomeScreen() {
   const c = useColors();
   const { data, error, loading, reload } = useLoad(api.summary);
+  const meds = useLoad(useCallback(() => api.medications('active'), []));
   const [picked, setView] = useState<'next' | 'today' | null>(null);
   const [open, setOpen] = useState<Dose | null>(null);
   const [takenAt, setTakenAt] = useState<Dose | null>(null); // "Taken at another time" picker
@@ -54,7 +87,8 @@ export default function HomeScreen() {
   const { settings } = useSettings();
   const snooze = settings.snoozeMinutes;
   const view = picked ?? settings.homeView; // Settings → Home opens on, until switched here
-  const timeWide = settings.clock24 ? null : { width: 78 }; // "8:00 AM" on one line; icon rows stay aligned
+  // "08:30" / "8:00 AM" on one line at every text size (#25); icon rows stay aligned
+  const timeWide = { width: (settings.clock24 ? 46 : 78) * settings.textScale };
   const inset = useTabInset();
   const confirm = useConfirm();
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2400); return () => clearTimeout(t); }, [toast]);
@@ -84,9 +118,26 @@ export default function HomeScreen() {
   const takenDoses = doses.filter((d) => d.status === 'taken');
   const runsOut = data?.expiry && data.expiry.status !== 'ok' ? data.expiry : null;
   const empty = data?.medication_count === 0;
+  const skipped = doses.filter((d) => d.status === 'skipped');
+  // Medicines with no dose today (no times, or "when needed") still belong on Home.
+  const noDose = (meds.data ?? []).filter((m) => !doses.some((d) => d.medication_id === m.id));
+  let n = 0; // running index so rows rise one after another across groups
+  const line = (d: Dose, testID: string, label: string, lead: ReactNode, right?: ReactNode) => (
+    <Rise key={keyOf(d)} i={n++}>
+      <Tap testID={testID} accessibilityRole="button" accessibilityLabel={`${label}. Show options`} onPress={() => setOpen(d)}
+        style={[st.line, { borderBottomColor: c.sep }]}>
+        <View style={[st.time, timeWide]}>{lead}</View>
+        <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
+        <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
+        {right}
+      </Tap>
+    </Rise>
+  );
+  const at = (d: Dose, color: string) => <T v="mono" color={color}>{clock(d.time)}</T>;
+  const chevron = <Icon name="chevron-forward" size={16} color={c.fg3} />;
 
   return (
-    <Screen title="Home" eyebrow={data ? fmtLongDay(data.date) : ' '} loading={loading} onRefresh={reload} testID="summary-screen"
+    <Screen title="Home" eyebrow={data ? fmtLongDay(data.date) : ' '} loading={loading} onRefresh={() => { reload(); meds.reload(); }} testID="summary-screen"
       footer={toast ? (
         <View pointerEvents="none" testID="toast" style={[st.toast, { backgroundColor: 'rgba(36,24,24,0.97)', borderColor: c.edge, bottom: inset }]}>
           <View style={[st.toastIc, { backgroundColor: c.mintSoft }]}><Icon name="check" size={14} color={c.mint} strokeWidth={2.4} /></View>
@@ -108,18 +159,14 @@ export default function HomeScreen() {
       ) : null}
 
       {data && !empty ? (
-        <Card testID="doses-card" style={{ gap: 12 }}>
+        <Card testID="doses-card" style={{ gap: 12, boxShadow: `0 24px 48px -28px ${c.glow}` }}>
           <View style={st.cardTop}>
-            <Segmented compact testID="home-view" value={view} onChange={setView} options={[['next', 'Next dose'], ['today', 'Today']]} />
+            <Segmented compact testID="home-view" value={view} onChange={(v) => { if (!settings.reduceMotion) LayoutAnimation.easeInEaseOut(); setView(v); }} options={[['next', 'Next dose'], ['today', 'Today']]} />
             {view === 'next' && next ? <T v="headline" color={c.red2}>{until(next.time)}</T> : null}
           </View>
           {view === 'today' ? (
             <View style={{ alignItems: 'center' }}>
               <Dial taken={taken} total={data.total_today} c={c} />
-              <View style={st.dialMid} pointerEvents="none">
-                <T style={type.hero}>{taken}<T v="title2"> of {data.total_today}</T></T>
-                <T v="footnote" color={c.fg2}>doses taken today</T>
-              </View>
               <T v="footnote" color={c.fg2} testID="next-dose">
                 {next ? `Next: ${next.brand_name} at ${clock(next.time)}` : data.total_today ? (missed.length ? 'No upcoming doses.' : 'Nothing left for today.') : 'No doses scheduled today.'}
               </T>
@@ -181,30 +228,32 @@ export default function HomeScreen() {
         </Pressable>
       ))}
 
-      {data && !empty && view === 'next' ? (
+      {data && !empty ? (
         <View>
+          {missed.length > 1 ? <GroupLabel>Not marked yet</GroupLabel> : null}
+          {missed.slice(1).map((d) => line(d, `notmarked-${d.brand_name}-${d.time}`, `${d.brand_name}, due at ${clock(d.time)}, not marked yet`,
+            at(d, c.amber), chevron))}
           {later.length ? <GroupLabel>Later today</GroupLabel> : null}
-          {later.map((d) => (
-            <Pressable key={keyOf(d)} testID={`later-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
-              accessibilityLabel={`${clock(d.time)} ${d.brand_name}${d.status === 'snoozed' ? ', snoozed' : ''}. Show options`}
-              style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
-              <T v="mono" color={c.fg2} style={[st.time, timeWide]}>{clock(d.time)}</T>
-              <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
-              <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
-              {d.status === 'snoozed' ? <Pill text="Snoozed" tone="amber" /> : null}
-              <Icon name="chevron-forward" size={16} color={c.fg3} />
-            </Pressable>
-          ))}
+          {later.map((d) => line(d, `later-${d.brand_name}-${d.time}`, `${clock(d.time)} ${d.brand_name}${d.status === 'snoozed' ? ', snoozed' : ''}`,
+            at(d, c.fg2), <>{d.status === 'snoozed' ? <Pill text="Snoozed" tone="amber" /> : null}{chevron}</>))}
           {takenDoses.length ? <GroupLabel>Taken today</GroupLabel> : null}
-          {takenDoses.map((d) => (
-            <Pressable key={keyOf(d)} testID={`taken-${d.brand_name}-${d.time}`} accessibilityRole="button" onPress={() => setOpen(d)}
-              accessibilityLabel={`${d.brand_name}, taken at ${hhmm(d.taken_at)}. Show options`}
-              style={({ pressed }) => [st.line, { borderBottomColor: c.sep }, pressed && { opacity: 0.6 }]}>
-              <View style={[st.time, timeWide]}><Icon name="check" size={16} color={c.mint} strokeWidth={2.2} /></View>
-              <MedToken id={d.medication_id} form={d.dosage_form} size={34} />
-              <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{d.brand_name}</T>
-              <T v="mono" color={c.mint}>{hhmm(d.taken_at)}</T>
-            </Pressable>
+          {takenDoses.map((d) => line(d, `taken-${d.brand_name}-${d.time}`, `${d.brand_name}, taken at ${hhmm(d.taken_at)}`,
+            <Icon name="check" size={16} color={c.mint} strokeWidth={2.2} />, <T v="mono" color={c.mint}>{hhmm(d.taken_at)}</T>))}
+          {skipped.length ? <GroupLabel>Skipped today</GroupLabel> : null}
+          {skipped.map((d) => line(d, `skipped-${d.brand_name}-${d.time}`, `${d.brand_name}, ${clock(d.time)}, skipped`,
+            at(d, c.fg3), <T v="footnote" color={c.fg3}>Skipped</T>))}
+          {noDose.length ? <GroupLabel>No dose today</GroupLabel> : null}
+          {noDose.map((m) => (
+            <Rise key={`med-${m.id}`} i={n++}>
+              <Tap testID={`home-med-${m.product.brand_name}`} accessibilityRole="button" accessibilityLabel={`${m.product.brand_name}. Open`}
+                onPress={() => router.push(`/medication/${m.id}`)} style={[st.line, { borderBottomColor: c.sep }]}>
+                <View style={[st.time, timeWide]}><T v="mono" color={c.fg3}>—</T></View>
+                <MedToken id={m.id} form={m.product.dosage_form} size={34} />
+                <T v="headline" style={{ flex: 1 }} numberOfLines={1}>{m.product.brand_name}</T>
+                <T v="footnote" color={c.fg3}>{m.times.length ? 'Not today' : 'When needed'}</T>
+                {chevron}
+              </Tap>
+            </Rise>
           ))}
           {runsOut ? (
             <Pressable testID="pinned-expiry" accessibilityRole="button" onPress={() => router.push(`/medication/${runsOut.medication_id}`)}
@@ -278,7 +327,7 @@ function Act({ text, note, onPress, testID }: { text: string; note?: string; onP
 const st = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   doseRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  dialMid: { position: 'absolute', top: 62, alignItems: 'center' },
+  dialMid: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   alert: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg,
     borderWidth: 1, backgroundColor: 'rgba(150,26,40,0.18)', borderColor: 'rgba(255,120,120,0.14)' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },

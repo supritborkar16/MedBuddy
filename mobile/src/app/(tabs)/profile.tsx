@@ -27,10 +27,11 @@ export default function ProfileScreen() {
   const taps = useRef(0);
 
   // Re-checked on focus: the user comes back from Android's settings pages.
+  const recheck = useCallback(() => { reminderProblems(s.alarm, () => Linking.openSettings()).then(setProblems); }, [s.alarm]);
   useFocusEffect(useCallback(() => {
-    reminderProblems(s.alarm, () => Linking.openSettings()).then(setProblems);
+    recheck();
     AsyncStorage.getItem(BACKUP_KEY).then(setLastBackup);
-  }, [s.alarm]));
+  }, [recheck]));
 
   /** Save, then re-schedule every reminder from the stored settings. */
   async function remind(p: Partial<Settings>) {
@@ -55,7 +56,8 @@ export default function ProfileScreen() {
 
   function versionTap() {
     taps.current += 1;
-    if (taps.current >= 7) { taps.current = 0; router.push('/settings/developer'); }
+    // Release builds have no Developer screen.
+    if (__DEV__ && taps.current >= 7) { taps.current = 0; router.push('/settings/developer'); }
   }
 
   const minutes = (n: number) => (n ? `${n} min` : 'Off');
@@ -65,7 +67,7 @@ export default function ProfileScreen() {
     <Screen testID="settings-screen" title="Profile">
       {problems.map((p) => (
         <Pressable key={p.key} testID={`problem-${p.key}`} accessibilityRole="button" accessibilityLabel={`${p.title}. ${p.sub}`}
-          onPress={p.fix} style={({ pressed }) => [st.warn, { backgroundColor: c.amberSoft, borderColor: c.amber }, pressed && { opacity: 0.7 }]}>
+          onPress={async () => { await p.fix(); recheck(); }} style={({ pressed }) => [st.warn, { backgroundColor: c.amberSoft, borderColor: c.amber }, pressed && { opacity: 0.7 }]}>
           <IconBubble icon="battery" color={c.amber} />
           <View style={{ flex: 1, gap: 2 }}>
             <T v="headline">{p.title}</T>

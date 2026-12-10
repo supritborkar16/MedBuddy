@@ -6,6 +6,8 @@ import { Platform } from 'react-native';
 const bundleHost = Constants.expoConfig?.hostUri?.split(':')[0];
 export const API_URL = process.env.EXPO_PUBLIC_API_URL
   ?? `http://${bundleHost ?? (Platform.OS === 'android' ? '127.0.0.1' : 'localhost')}:8000`;
+// A hosted server (backend MEDBUDDY_API_TOKEN) needs the same token; local dev leaves both unset.
+const TOKEN = process.env.EXPO_PUBLIC_API_TOKEN;
 const TIMEOUT_MS = 10000;
 
 export class ApiError extends Error {
@@ -22,7 +24,7 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown })
   try {
     res = await fetch(API_URL + path, {
       method: init?.method ?? 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) },
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
       signal: abort.signal,
     });

@@ -76,7 +76,7 @@ export default function Confirm() {
           ))}
         {showComp ? <T v="footnote" color={c.fg2} style={{ marginTop: 6 }}>Does this match the composition printed on your pack?</T> : null}
       </Card>
-      {fromCatalogue ? <Notice testID="catalogue-notice" text="From a public online catalogue that MedBuddy has not verified. It may be wrong or incomplete (it lists at most two ingredients). Compare it with your pack." />
+      {fromCatalogue ? <Notice testID="catalogue-notice" text="From a public online catalogue that MedBuddy has not verified. It may be wrong or incomplete. Compare it with your pack." />
         : unverified ? <Notice text="This product is not in the catalogue yet. It is saved as you typed it, unverified until reviewed." /> : null}
 
       <Pressable testID="confirm-ingredients" accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }}

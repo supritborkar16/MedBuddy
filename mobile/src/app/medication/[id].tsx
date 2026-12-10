@@ -102,14 +102,12 @@ function Detail({ m, onSaved }: { m: Medication; onSaved: (m: Medication) => voi
           <GroupLabel>Schedule</GroupLabel>
           <MedForm value={form} onChange={setForm} />
           {msg ? <Notice text={msg} tone={msg === 'Saved.' ? 'info' : 'error'} testID="medication-msg" /> : null}
-          <View style={{ marginTop: space.lg, gap: space.sm }}>
-            <Button title="Save" testID="medication-save" busy={busy} onPress={save} />
-            <Button title="Mark as finished" kind="plain" testID="medication-stop" onPress={stop} />
-          </View>
         </>
       ) : msg ? <Notice text={msg} tone="error" testID="medication-msg" /> : null}
-      {/* Destructive action set apart from the form's actions. */}
-      <View style={{ marginTop: space.xl }}>
+      {/* One stack, one gap: Delete is told apart by its red label and the confirm step, not by distance. */}
+      <View style={{ marginTop: space.lg, gap: space.sm }}>
+        {active ? <Button title="Save" testID="medication-save" busy={busy} onPress={save} /> : null}
+        {active ? <Button title="Mark as finished" kind="plain" testID="medication-stop" onPress={stop} /> : null}
         <Button title="Delete medicine" kind="danger" icon="trash" testID="medication-delete" onPress={remove} />
       </View>
     </Screen>

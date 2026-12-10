@@ -5,7 +5,7 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { useConfirm } from '@/components/Confirm';
 import { Button, Card, GroupLabel, LoadState, Pill, Screen, T, useLoad } from '@/components/ui';
-import { Dose, Timeline, TimelineEvent, api } from '@/lib/api';
+import { Dose, TimelineEvent, api } from '@/lib/api';
 import { useSettings } from '@/lib/settings';
 import { MONTHS, clock, fmtDate, useColors } from '@/lib/theme';
 
@@ -18,18 +18,6 @@ const LEVELS = ['rgba(255,236,228,0.06)', '#3D1519', '#6E1B25', '#A8283A', '#E04
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parse = (s: string) => new Date(`${s}T00:00:00`);
-
-function streak(t: Timeline) {
-  let n = 0;
-  const days = [...t.by_day].reverse();
-  for (let i = 0; i < days.length; i++) {
-    const d = days[i];
-    if (i === 0 && d.taken < d.scheduled) continue; // today is not over yet
-    if (!d.scheduled || d.taken < d.scheduled) break;
-    n++;
-  }
-  return n;
-}
 
 function level(s?: { scheduled: number; taken: number }) {
   if (!s || !s.scheduled || !s.taken) return LEVELS[0];
@@ -86,7 +74,6 @@ export default function TimelineScreen() {
     }
   }
 
-  const n = data ? streak(data) : 0;
   return (
     <Screen title="Timeline" loading={loading} onRefresh={reload} testID="timeline-screen"
       right={data ? <Button small kind="plain" title="Share" icon="share" testID="share-timeline" onPress={share} /> : undefined}>
@@ -95,7 +82,7 @@ export default function TimelineScreen() {
         <>
           <Card testID="adherence-card">
             <View style={st.head}>
-              <T v="title2">{n}-day streak</T>
+              <T v="title2">Last {WEEKS} weeks</T>
               <T v="footnote" color={c.fg2}>{data.overall.percent == null ? 'No doses due yet' : `${data.overall.percent}% taken`}</T>
             </View>
 
@@ -119,7 +106,8 @@ export default function TimelineScreen() {
             <View style={{ flexDirection: 'row', paddingLeft: 24 + GAP }}>
               {weeks.map((wk, w) => {
                 const m = wk[0].date.getMonth();
-                const show = w === 0 || weeks[w - 1][0].date.getMonth() !== m;
+                // The first column's month is skipped when the next month starts within two columns, or "Aug Sep" collide (#30).
+                const show = w === 0 ? weeks.slice(1, 3).every((x) => x[0].date.getMonth() === m) : weeks[w - 1][0].date.getMonth() !== m;
                 return (
                   <View key={wk[0].key} style={{ width: CELL + GAP }}>
                     {/* Wider than one column: absolutely positioned so it never widens the column. */}
