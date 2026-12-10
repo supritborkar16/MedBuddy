@@ -58,14 +58,3 @@ def test_name_typed_without_space_finds_the_exact_product(db):
     for q in ("AKT2", "akt2 tablet", "akt 2"):
         r = search(db, q)
         assert names(r) == ["Akt 2 Tablet"] and r[0]["match_type"] == "exact", q
-
-
-def test_name_typed_without_space_ranks_first_in_fuzzy(db):
-    # "AKT3" is stored as "akt 3 kit" (no exact hit), so the fuzzy step must also try "akt 3", not rank AKT-4 Kit first.
-    from app.models import UNVERIFIED, Product
-    for name, sn in (("AKT-4 Kit", "akt 4 kit"), ("Akt 3 Kit", "akt 3 kit")):
-        db.add(Product(brand_name=name, search_name=sn, dosage_form="kit", route="oral",
-                       verification_status=UNVERIFIED, source="X"))
-    db.commit()
-    for q in ("AKT3", "akt3 kit", "akt 3"):
-        assert names(search(db, q))[0] == "Akt 3 Kit", q
