@@ -14,3 +14,4 @@ data/raw/**
 .claude/settings.local.json
 mobile/.agent-device/
 mobile/.expo/
+.env.*
