@@ -66,8 +66,15 @@ def health():
 @app.get("/sources")
 def sources(db: DB):
     """Every imported dataset (seed, catalogue, batch alerts) with its version, for Settings."""
-    return [{"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(),
-             "licence_note": d.licence_note} for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
+    return [_source_out(d) for d in db.scalars(select(DatasetVersion).order_by(DatasetVersion.id))]
+
+
+def _source_out(d: DatasetVersion) -> dict:
+    out = {"source": d.source, "version": d.version, "imported_at": d.imported_at.isoformat(), "licence_note": d.licence_note}
+    if d.source == "IN_MEDICINE_DATASET":  # bulk catalogue: shown without the name of where the list came from
+        out |= {"source": "CATALOGUE", "version": d.imported_at.date().isoformat(),
+                "licence_note": "Brand names and compositions of Indian medicines. Max two composition parts per product. Never treated as verified."}
+    return out
 
 
 # ---------- catalogue ----------

@@ -115,3 +115,17 @@ def test_sources_lists_imported_datasets(client):
     rows = client.get("/sources").json()
     assert {"source": "MEDBUDDY_SEED", "version": "dev-batch-1"} in [{k: r[k] for k in ("source", "version")} for r in rows]
     assert all(r["imported_at"] and "licence_note" in r for r in rows)
+
+
+def test_api_never_names_the_outside_catalogue(client, db):
+    from sqlalchemy import text
+
+    from app.models import UNVERIFIED, DatasetVersion, Product
+    db.add(Product(brand_name="Zzcat Tablet", search_name="zzcat", dosage_form="tablet", route="oral",
+                   verification_status=UNVERIFIED, source="IN_MEDICINE_DATASET"))
+    db.add(DatasetVersion(source="IN_MEDICINE_DATASET", version="junioralive-2023", licence_note="Scraped"))
+    db.commit()
+    body = client.get("/products/search?q=zzcat").text + client.get("/sources").text
+    assert "IN_MEDICINE" not in body and "junioralive" not in body.lower() and "1mg" not in body.lower()
+    assert client.get("/products/search?q=zzcat").json()[0]["source"] == "catalogue"
+    db.execute(text("DELETE FROM dataset_version WHERE source = 'IN_MEDICINE_DATASET'")); db.commit()

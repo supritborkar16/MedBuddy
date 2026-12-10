@@ -7,7 +7,7 @@ import { fmtDate, useColors } from '@/lib/theme';
 
 const NAMES: Record<string, string> = {
   MEDBUDDY_SEED: 'MedBuddy starter list and test batch alerts (not yet checked by a pharmacist)',
-  IN_MEDICINE_DATASET: 'Indian brand list: an unofficial online dataset, shown as unverified',
+  CATALOGUE: 'MedBuddy medicine catalogue, shown as unverified',
 };
 
 /** Settings → Where medicine names come from: what the server has actually imported (issue #14), not a fixed sentence. */
