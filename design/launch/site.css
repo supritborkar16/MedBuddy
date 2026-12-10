@@ -86,7 +86,7 @@ ul, ol { padding: 0; list-style: none; }
 .chip__ico--red { background: rgba(226,71,90,.18); color: var(--red2); font-size: 10px; }
 .chip__ico--amber { background: rgba(231,168,85,.16); color: var(--amber); }
 .chip--a { left: -28%; top: 58%; animation: float 6s ease-in-out -1s infinite; }
-.chip--b { right: -24%; top: 30%; animation: float 7.5s ease-in-out -3s infinite; }
+.chip--b { right: -24%; top: 72%; animation: float 7.5s ease-in-out -3s infinite; }
 .chip--c { left: -18%; bottom: 4%; animation: float 6.8s ease-in-out -5s infinite; }
 .hero__scroll { position: absolute; left: 50%; bottom: 24px; width: 44px; height: 44px; translate: -50% 0; display: grid; place-items: center; }
 .hero__scroll span { width: 22px; height: 36px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--faint); position: relative; }
@@ -277,3 +277,21 @@ p.rise, div.rise { display: block; transform: translateY(24px); }
   .collide { height: auto; } .collide__stick { position: relative; height: auto; min-height: 100svh; }
   .collide__stage { --k: 1; } .collide__h, .collide__tabs li { --p: 1; }
 }
+
+/* the four-colour Google Play mark on a white disc, so its red and green read on the crimson button */
+.btn .play { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -12px; border-radius: 50%; background: #fff; flex: none; }
+.btn .play svg { width: 18px; height: 18px; margin-left: 2px; }
+
+/* alarm: the sound button, and the card shaking while it rings */
+.alarm__play { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; margin-top: 32px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+  background: rgba(255,255,255,.14); color: #fff; font: 500 16px/1 var(--display); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
+  transition: background .25s, transform .35s var(--spring); }
+.alarm__play:hover { background: rgba(255,255,255,.24); transform: translateY(-2px); }
+.alarm__play:active { transform: scale(.97); }
+.alarm__play svg { width: 22px; height: 22px; }
+.alarm__play[aria-pressed="true"] { background: #fff; color: var(--red); }
+.alarm__play[aria-pressed="true"] .wave { animation: wave .5s ease-in-out infinite alternate; }
+.alarm.is-ringing .alarm__card { animation: buzz .12s linear infinite; }
+.alarm.is-ringing .pulse { animation-duration: 1.2s; }
+@keyframes buzz { 0%, 100% { rotate: 0deg; translate: 0 0; } 25% { rotate: -2.5deg; translate: -3px 0; } 75% { rotate: 2.5deg; translate: 3px 0; } }
+@keyframes wave { to { opacity: .3; } }

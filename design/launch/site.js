@@ -122,3 +122,50 @@
   };
   requestAnimationFrame(frame);
 })();
+
+// alarm section: a synthesised alarm (and a vibration on Android) when it comes into view.
+// Browsers allow sound and vibration only after the visitor has tapped, clicked or typed on the page,
+// so the button always works and the auto-ring runs once per visit for a visitor who already has.
+(() => {
+  const sec = document.getElementById('alarm');
+  const btn = document.querySelector('[data-alarm-play]');
+  if (!sec || !btn) return;
+  const label = btn.querySelector('[data-alarm-label]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RING_MS = 3600, BEEP = [0, .16, .32, .48]; // four quick beeps, then a rest, three times
+  let ctx, timer, auto = false, stopped = false;
+
+  const beep = (t, f) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.07, t + .01);
+    g.gain.setValueAtTime(.07, t + .1);
+    g.gain.linearRampToValueAtTime(0, t + .12);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .13);
+  };
+  const stop = () => {
+    clearTimeout(timer); timer = 0;
+    if (ctx) { ctx.close(); ctx = null; }
+    navigator.vibrate && navigator.vibrate(0);
+    sec.classList.remove('is-ringing');
+    btn.setAttribute('aria-pressed', 'false'); label.textContent = 'Hear the alarm';
+  };
+  const ring = () => {
+    stop();
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = ctx.currentTime + .05;
+    for (let r = 0; r < 3; r++) BEEP.forEach(d => beep(t0 + r * 1.2 + d, 1046));
+    navigator.vibrate && navigator.vibrate([120, 40, 120, 40, 120, 40, 120, 680, 120, 40, 120, 40, 120, 40, 120, 680, 120, 40, 120, 40, 120, 40, 120]);
+    sec.classList.add('is-ringing');
+    btn.setAttribute('aria-pressed', 'true'); label.textContent = 'Stop the alarm';
+    timer = setTimeout(stop, RING_MS);
+  };
+  btn.addEventListener('click', () => { if (timer) { stop(); stopped = true; } else ring(); });
+
+  new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) { if (timer) stop(); return; }
+    const active = navigator.userActivation ? navigator.userActivation.hasBeenActive : false;
+    if (!auto && !stopped && !still && active) { auto = true; ring(); }
+  }, { threshold: .5 }).observe(sec);
+})();
