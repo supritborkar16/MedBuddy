@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 
 import { TabBar, TabInsetProvider } from '@/components/TabBar';
 
-const TABS = [['index', 'Home'], ['medicines', 'Medicines'], ['timeline', 'Timeline']];
+const TABS = [['index', 'Home'], ['medicines', 'Medicines'], ['timeline', 'Timeline'], ['profile', 'Profile']];
 
 export default function TabLayout() {
   return (

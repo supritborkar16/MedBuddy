@@ -17,7 +17,7 @@ export default function QuietHoursScreen() {
   const [pick, setPick] = useState<'from' | 'to' | null>(null);
   const save = async (quiet: typeof q) => { await update({ quiet }); syncReminders(); };
   return (
-    <Screen testID="quiet-hours-screen" back="Settings" title="Quiet hours">
+    <Screen testID="quiet-hours-screen" back="Profile" title="Quiet hours">
       <Card style={st.group}>
         <SettingRow icon="moon" title="Quiet hours" last={!q.on}
           right={<Toggle testID="quiet-on" label="Quiet hours" value={q.on} onChange={(on) => save({ ...q, on })} />} />

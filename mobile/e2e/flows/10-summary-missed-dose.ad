@@ -2,7 +2,7 @@ context platform=android
 # Regression for issue #13: a missed dose must not read as "All doses logged for today".
 # Adds its own medicine with a 00:00 dose, which counts as missed from 02:00 (so this flow fails between 00:00 and 02:00).
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="open-settings"' 30000
+wait 'id="tab-profile"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
 wait 'id="medicines-search"' 10000

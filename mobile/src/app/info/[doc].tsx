@@ -10,9 +10,9 @@ export default function DocScreen() {
   const c = useColors();
   const { doc } = useLocalSearchParams<{ doc: string }>();
   const d: Doc | undefined = DOCS[doc as DocKey];
-  if (!d) return <Screen back="Settings" title="Not found"><T color={c.fg2}>This page does not exist.</T></Screen>;
+  if (!d) return <Screen back="Profile" title="Not found"><T color={c.fg2}>This page does not exist.</T></Screen>;
   return (
-    <Screen testID={`doc-${doc}`} back="Settings" title={d.title}>
+    <Screen testID={`doc-${doc}`} back="Profile" title={d.title}>
       {d.updated || d.draft ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {d.updated ? <Pill text={`Last updated ${d.updated}`} /> : null}

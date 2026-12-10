@@ -18,7 +18,7 @@ const PHONES: [string, string][] = [
 export default function ReliableScreen() {
   const c = useColors();
   return (
-    <Screen testID="reliable-screen" back="Settings" title="Make reminders reliable">
+    <Screen testID="reliable-screen" back="Profile" title="Make reminders reliable">
       <T v="callout" color={c.fg2}>
         Many phones stop apps in the background to save battery, and reminders then ring late or not at all. Three steps fix it.
       </T>

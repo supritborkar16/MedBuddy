@@ -18,7 +18,7 @@ const TEXT_SIZES: [string, string][] = [['0.9', 'Small'], ['1', 'Default'], ['1.
 const doc = (k: DocKey) => () => router.push(`/info/${k}`);
 const open = (url: string) => () => Linking.openURL(url).catch(() => {});
 
-export default function SettingsScreen() {
+export default function ProfileScreen() {
   const c = useColors();
   const confirm = useConfirm();
   const { settings: s, update } = useSettings();
@@ -62,7 +62,7 @@ export default function SettingsScreen() {
   const notesWait = s.quiet.on ? `${s.quiet.from}–${s.quiet.to}` : 'Off';
 
   return (
-    <Screen testID="settings-screen" back="Home" title="Settings">
+    <Screen testID="settings-screen" title="Profile">
       {problems.map((p) => (
         <Pressable key={p.key} testID={`problem-${p.key}`} accessibilityRole="button" accessibilityLabel={`${p.title}. ${p.sub}`}
           onPress={p.fix} style={({ pressed }) => [st.warn, { backgroundColor: c.amberSoft, borderColor: c.amber }, pressed && { opacity: 0.7 }]}>

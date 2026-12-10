@@ -2,7 +2,7 @@ context platform=android
 # A medicine added by mistake can be deleted from its page, after a confirmation. Adds its own medicine first,
 # so it never touches the user's list.
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="open-settings"' 30000
+wait 'id="tab-profile"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
 wait 'id="medicines-search"' 10000

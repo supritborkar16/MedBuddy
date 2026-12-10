@@ -23,7 +23,7 @@ export default function DeveloperScreen() {
   }
 
   return (
-    <Screen testID="developer-screen" back="Settings" title="Developer">
+    <Screen testID="developer-screen" back="Profile" title="Developer">
       <Card style={st.group}>
         <SettingRow icon="server" title="MedBuddy server" sub={API_URL}
           right={conn ? <T testID="connection-status" v="caption" color={conn.ok ? c.mint : c.red2}>{conn.text}</T> : null} />

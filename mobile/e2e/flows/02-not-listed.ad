@@ -1,7 +1,7 @@
 context platform=android
 # A product not in the catalogue is saved as typed, never guessed, and shows as unverified until reviewed.
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="open-settings"' 30000
+wait 'id="tab-profile"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
 wait 'id="medicines-search"' 10000

@@ -34,7 +34,7 @@ export default function ExportScreen() {
   }
 
   return (
-    <Screen testID="export-screen" back="Settings" title="Timeline for your doctor">
+    <Screen testID="export-screen" back="Profile" title="Timeline for your doctor">
       <Segmented testID="export-range" value={days} onChange={setDays} options={RANGES} />
       <Card style={st.group}>
         <SettingRow icon="document-text" title="Include journal notes" sub="Visits, lab tests and pharmacy notes" last

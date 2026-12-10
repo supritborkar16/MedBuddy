@@ -4,7 +4,7 @@ import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { useSettings } from '@/lib/settings';
 import { CRIMSON, scaled, type, useColors } from '@/lib/theme';
@@ -21,7 +21,7 @@ export function TabInsetProvider({ children }: { children: ReactNode }) {
   return <InsetCtx.Provider value={BAR_HEIGHT + Math.max(bottom, 14) + 12}>{children}</InsetCtx.Provider>;
 }
 
-/** Home, a medicine bottle, a calendar (design/redesign: the nav bar's three tabs). 24 grid, stroke 1.6. */
+/** Home, a medicine bottle, a calendar, a person (design/redesign/nav-settings.html, version B). 24 grid, stroke 1.6. */
 function Glyph({ name, color }: { name: string; color: string }) {
   const p = { stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
@@ -39,6 +39,12 @@ function Glyph({ name, color }: { name: string; color: string }) {
           <Rect {...p} x="4" y="5" width="16" height="15" rx="3" />
           <Path {...p} d="M4 10h16M8.5 3v4M15.5 3v4" />
           <Path {...p} strokeWidth={2.4} d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+        </>
+      ) : null}
+      {name === 'profile' ? (
+        <>
+          <Circle {...p} cx="12" cy="9" r="3.5" />
+          <Path {...p} d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
         </>
       ) : null}
     </Svg>

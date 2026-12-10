@@ -17,7 +17,7 @@ export default function MealTimesScreen() {
   const { settings, update } = useSettings();
   const [pick, setPick] = useState<Meal | null>(null);
   return (
-    <Screen testID="meals-screen" back="Settings" title="Meal times">
+    <Screen testID="meals-screen" back="Profile" title="Meal times">
       <Card style={st.group}>
         {MEALS.map(([k, label], i) => (
           <SettingRow key={k} icon={k === 'bedtime' ? 'moon' : 'meal'} title={label} value={clock(settings.meals[k])}
