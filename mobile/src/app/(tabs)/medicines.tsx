@@ -90,31 +90,28 @@ export default function MedicinesScreen() {
 
 /** Catalogue matches for what is typed, debounced; only from 2 letters. */
 function useCatalogue(q: string) {
-  const [results, setResults] = useState<ProductMatch[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Each answer remembers its query, so the last query's products never show under new text.
+  const [answer, setAnswer] = useState<{ q: string; results?: ProductMatch[]; error?: string } | null>(null);
   const typed = q.trim().length >= 2;
   useEffect(() => {
     if (!typed) return;
     let live = true;
     const t = setTimeout(async () => {
-      setBusy(true);
       try {
-        const r = await api.search(q);
-        if (live) { setResults(r); setError(null); }
+        const results = await api.search(q);
+        if (live) setAnswer({ q, results });
       } catch (e) {
-        if (live) setError((e as Error).message);
-      } finally {
-        if (live) setBusy(false);
+        if (live) setAnswer({ q, error: (e as Error).message });
       }
     }, 250);
     return () => { live = false; clearTimeout(t); };
   }, [q, typed]);
-  return { results, error, busy };
+  const current = answer?.q === q ? answer : null;
+  return { results: current?.results ?? null, error: current?.error ?? null, busy: typed && !current };
 }
 
 /** Under the user's own medicines: catalogue rows to add, then Not listed. Picking one opens Confirm. */
-function AddFromCatalogue({ q, results, error }: { q: string; results: ProductMatch[] | null; error: string | null }) {
+function AddFromCatalogue({ q, results, error, busy }: { q: string; results: ProductMatch[] | null; error: string | null; busy: boolean }) {
   const c = useColors();
   function pick(p: ProductMatch) {
     setFlow({ product: p });
@@ -137,7 +134,8 @@ function AddFromCatalogue({ q, results, error }: { q: string; results: ProductMa
               : p.match_type === 'fuzzy' ? <Pill text="Similar" tone="amber" /> : <Icon name="add" size={20} color={c.red2} />}
             onPress={() => pick(p)} />
         ))}
-        {results && !results.length ? <Row testID="no-match" title="No matching product" sub="Check the spelling, or use Not listed below" /> : null}
+        {busy && !results?.length ? <Row testID="searching" title="Searching the catalogue…" sub={`Looking for “${q}”`} /> : null}
+        {!busy && results && !results.length ? <Row testID="no-match" title="No matching product" sub="Check the spelling, or use Not listed below" /> : null}
         <Row testID="not-listed" title="Not listed" sub={`Type “${q}” from the strip`} last label="Not listed"
           left={<IconBubble icon="add" color={c.red2} />}
           onPress={() => router.push({ pathname: '/add/unlisted', params: { name: q } })} />
