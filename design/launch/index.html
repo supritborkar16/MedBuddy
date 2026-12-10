@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MedBuddy: free medicine reminder and tracker app for India</title>
+<meta name="description" content="MedBuddy is a free Android app that rings like an alarm at every dose, finds your medicine among 312,000 Indian products, keeps batch and expiry dates, and builds a timeline for your doctor. No account, no ads.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<!-- canonical: set the real domain once it exists, here and in og:url, sitemap.xml and robots.txt -->
+<link rel="canonical" href="https://medbuddy.example/">
+<meta name="theme-color" content="#140d0d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="share.jpg">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MedBuddy">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="https://medbuddy.example/">
+<meta property="og:title" content="MedBuddy: a dose reminder that rings like an alarm">
+<meta property="og:description" content="Free medicine tracker for India. Reminders at every dose, batch and expiry dates, and a timeline for your doctor.">
+<meta property="og:image" content="https://medbuddy.example/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MedBuddy's Home screen showing the next dose at 7:30 AM">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MedBuddy: a dose reminder that rings like an alarm">
+<meta name="twitter:description" content="Free medicine tracker for India. No account, no ads.">
+<meta name="twitter:image" content="https://medbuddy.example/share.jpg">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="img/home-next.webp" fetchpriority="high">
+<link rel="stylesheet" href="site.css?v=2">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "MobileApplication",
+      "name": "MedBuddy",
+      "operatingSystem": "Android",
+      "applicationCategory": "HealthApplication",
+      "description": "A medicine tracker for India: dose reminders that ring like an alarm, a search of 312,000 Indian medicine products, batch and expiry tracking, and a timeline of what you took.",
+      "url": "https://medbuddy.example/",
+      "downloadUrl": "https://play.google.com/store/apps/details?id=com.medbuddy.app",
+      "installUrl": "https://play.google.com/store/apps/details?id=com.medbuddy.app",
+      "image": "https://medbuddy.example/share.jpg",
+      "screenshot": ["https://medbuddy.example/img/home-next.webp", "https://medbuddy.example/img/medicines.webp", "https://medbuddy.example/img/timeline.webp"],
+      "inLanguage": "en-IN",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+      "featureList": ["Dose reminders that ring like an alarm", "Search of 312,000 Indian medicine products", "Batch number and expiry tracking", "Timeline of doses, medicine changes and doctor visits", "No account and no ads"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Is MedBuddy free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. MedBuddy is free and non-commercial. It has no ads and no paid tier." } },
+        { "@type": "Question", "name": "Do I need an account?", "acceptedAnswer": { "@type": "Answer", "text": "No. MedBuddy is made for one person on one phone, with no sign-in." } },
+        { "@type": "Question", "name": "Will the reminder ring if my phone is locked?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. On Android a dose reminder rings at alarm volume and shows over the lock screen until you mark it taken, skip it or snooze it." } },
+        { "@type": "Question", "name": "Does MedBuddy check drug interactions?", "acceptedAnswer": { "@type": "Answer", "text": "No. MedBuddy tracks what you take. Ask your doctor or pharmacist about interactions." } },
+        { "@type": "Question", "name": "When does a batch alert appear?", "acceptedAnswer": { "@type": "Answer", "text": "Only when a stored recall record matches the batch number you typed from the pack. The alert shows its source, record number and dataset date. Nothing is guessed." } },
+        { "@type": "Question", "name": "Where does the medicine list come from?", "acceptedAnswer": { "@type": "Answer", "text": "An open catalogue of about 312,000 Indian products. Every entry is marked unverified until a pharmacist checks it, and you can add a product that isn't listed by typing it from the strip." } }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" data-nav>
+  <div class="wrap nav__bar">
+    <a class="logo" href="#top" aria-label="MedBuddy home"><span class="logo__mark" aria-hidden="true">M</span>MedBuddy</a>
+    <nav class="nav__links" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#alarm">Reminders</a>
+      <a href="#timeline">Timeline</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <a class="btn btn--sm" href="https://play.google.com/store/apps/details?id=com.medbuddy.app" rel="noopener">Get the app</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- 1. hero -->
+  <section class="hero" id="top" aria-labelledby="hero-h">
+    <div class="hero__glow" aria-hidden="true"></div>
+    <div class="wrap hero__grid">
+      <div class="hero__text">
+        <p class="eyebrow rise" style="--d:0"><span class="dot" aria-hidden="true"></span>Free on Android · Made in India</p>
+        <h1 id="hero-h" class="hero__h">
+          <span class="line"><span class="rise" style="--d:1">The medicine</span></span>
+          <span class="line"><span class="rise" style="--d:2">reminder that</span></span>
+          <span class="line"><span class="rise accent" style="--d:3">actually rings.</span></span>
+        </h1>
+        <p class="hero__lead rise" style="--d:4">MedBuddy rings like an alarm clock at every dose, finds your medicine among 312,000 Indian products, and keeps a timeline for your doctor.</p>
+        <div class="hero__cta rise" style="--d:5">
+          <a class="btn" href="https://play.google.com/store/apps/details?id=com.medbuddy.app" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5v17l9.2-8.5z" fill="currentColor" opacity=".9"/><path d="M4 3.5l12.6 7.2-3.4 1.8zM4 20.5l12.6-7.2-3.4-1.8z" fill="currentColor" opacity=".6"/><path d="M16.6 10.7 20 12.6l-3.4 1.9-3.4-2z" fill="currentColor"/></svg>
+            Get it on Google Play
+          </a>
+          <a class="btn btn--ghost" href="#how">See how it works</a>
+        </div>
+        <p class="hero__proof rise" style="--d:6">No account. No ads. ₹0, always.</p>
+      </div>
+
+      <div class="hero__art" data-tilt>
+        <div class="phone phone--hero float">
+          <img src="img/home-next.webp" width="540" height="1200" alt="MedBuddy Home screen: next dose Pan 40 at 7:30 AM in 7 hours 28 minutes, with Taken and Skip buttons and the rest of the day's doses" fetchpriority="high">
+        </div>
+        <div class="chip chip--a" aria-hidden="true"><span class="chip__ico chip__ico--ok">✓</span><span><b>Glycomet 500</b><i>Taken at 08:30</i></span></div>
+        <div class="chip chip--b" aria-hidden="true"><span class="chip__ico chip__ico--red">●</span><span><b>Batch alert</b><i>Pan 40 · PAN-0925</i></span></div>
+        <div class="chip chip--c" aria-hidden="true"><span class="chip__ico chip__ico--amber">6</span><span><b>Dolo 650</b><i>6 doses left</i></span></div>
+      </div>
+    </div>
+    <a class="hero__scroll" href="#how" aria-label="Scroll to how it works"><span></span></a>
+  </section>
+
+  <!-- 2. moving tickers -->
+  <section class="ticker" aria-label="What MedBuddy gives you">
+    <div class="ticker__row">
+      <div class="ticker__track">
+        <span>312,000 Indian medicines</span><i>✦</i><span>Rings like an alarm</span><i>✦</i><span>Batch and expiry</span><i>✦</i><span>Timeline for your doctor</span><i>✦</i><span>Ayurvedic and allopathic</span><i>✦</i>
+        <span aria-hidden="true">312,000 Indian medicines</span><i>✦</i><span aria-hidden="true">Rings like an alarm</span><i>✦</i><span aria-hidden="true">Batch and expiry</span><i>✦</i><span aria-hidden="true">Timeline for your doctor</span><i>✦</i><span aria-hidden="true">Ayurvedic and allopathic</span><i>✦</i>
+      </div>
+    </div>
+    <div class="ticker__row ticker__row--rev" aria-hidden="true">
+      <div class="ticker__track">
+        <span>No account</span><i>●</i><span>No ads</span><i>●</i><span>Free forever</span><i>●</i><span>Before or after food</span><i>●</i><span>Runs-out warnings</span><i>●</i><span>Share as text</span><i>●</i>
+        <span>No account</span><i>●</i><span>No ads</span><i>●</i><span>Free forever</span><i>●</i><span>Before or after food</span><i>●</i><span>Runs-out warnings</span><i>●</i><span>Share as text</span><i>●</i>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. statement lit by scroll -->
+  <section class="statement" data-scroll="words" aria-label="What MedBuddy does">
+    <div class="wrap">
+      <p class="statement__p" data-words>You add a medicine once, from the strip in your hand. MedBuddy remembers <em>every dose</em>, every batch and every expiry date, so you don't have to.</p>
+    </div>
+  </section>
+
+  <!-- 4. phones collide -->
+  <section class="collide" data-scroll="collide" aria-labelledby="collide-h">
+    <div class="collide__stick">
+      <h2 id="collide-h" class="collide__h"><span>Four tabs.</span><span class="muted">That's the whole app.</span></h2>
+      <div class="collide__stage" aria-hidden="true">
+        <div class="ring"></div>
+        <div class="phone phone--l"><img src="img/medicines.webp" width="540" height="1200" alt="" loading="lazy"></div>
+        <div class="phone phone--c"><img src="img/home-today.webp" width="540" height="1200" alt="" loading="lazy"></div>
+        <div class="phone phone--r"><img src="img/timeline.webp" width="540" height="1200" alt="" loading="lazy"></div>
+      </div>
+      <ul class="collide__tabs">
+        <li><b>Home</b> what's next today</li>
+        <li><b>Medicines</b> what you take</li>
+        <li><b>Timeline</b> what you took</li>
+        <li><b>Profile</b> how it reminds you</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5. how it works: pinned phone, changing screen -->
+  <section class="how" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="how__head">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-h" class="h2">From the strip in your hand to a record for your doctor.</h2>
+      </div>
+      <div class="how__grid">
+        <ol class="steps">
+          <li class="step" data-step="0">
+            <span class="step__n">01</span>
+            <h3>Search the name on the strip</h3>
+            <p>Type the brand or the salt, like Dolo 650. MedBuddy shows what it contains and its maker. Names that look alike stay apart, and a product that isn't listed goes in as you typed it.</p>
+            <div class="phone phone--inline"><img src="img/search.webp" width="540" height="1200" alt="MedBuddy search for dolo 6 showing Dolo 650, paracetamol 650 mg by Micro Labs, and a Not listed option" loading="lazy"></div>
+          </li>
+          <li class="step" data-step="1">
+            <span class="step__n">02</span>
+            <h3>Pick a time and when you eat</h3>
+            <p>Set each dose before or after food. Home shows what comes next and how long until it, with Taken and Skip one tap away.</p>
+            <div class="phone phone--inline"><img src="img/home-next.webp" width="540" height="1200" alt="MedBuddy Home screen with the next dose and a list of later doses" loading="lazy"></div>
+          </li>
+          <li class="step" data-step="2">
+            <span class="step__n">03</span>
+            <h3>Type the batch and expiry from the box</h3>
+            <p>If a stored recall record matches your batch, you see it with its source and record number. MedBuddy never guesses one, and it tells you to talk to your doctor or pharmacist first.</p>
+            <div class="phone phone--inline"><img src="img/detail.webp" width="540" height="1200" alt="MedBuddy medicine page for Pan 40 with a batch alert showing its source and record" loading="lazy"></div>
+          </li>
+          <li class="step" data-step="3">
+            <span class="step__n">04</span>
+            <h3>Take your timeline to the doctor</h3>
+            <p>Fifteen weeks of doses as a heat map, every medicine you started or stopped, and your visits and lab tests. Share it as text before an appointment.</p>
+            <div class="phone phone--inline"><img src="img/timeline.webp" width="540" height="1200" alt="MedBuddy Timeline with a 15-week heat map at 94 percent taken and a list of visits and medicine changes" loading="lazy"></div>
+          </li>
+        </ol>
+        <div class="how__pin" aria-hidden="true">
+          <div class="how__phone phone">
+            <img src="img/search.webp" width="540" height="1200" alt="" class="is-on" loading="lazy">
+            <img src="img/home-next.webp" width="540" height="1200" alt="" loading="lazy">
+            <img src="img/detail.webp" width="540" height="1200" alt="" loading="lazy">
+            <img src="img/timeline.webp" width="540" height="1200" alt="" loading="lazy">
+          </div>
+          <div class="how__bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. numbers -->
+  <section class="numbers" aria-labelledby="numbers-h">
+    <div class="wrap">
+      <h2 id="numbers-h" class="visually-hidden">MedBuddy in numbers</h2>
+      <dl class="numbers__grid">
+        <div><dt>Indian medicine products to search</dt><dd><span data-count="312000">312,000</span></dd></div>
+        <div><dt>Weeks of doses on one screen</dt><dd><span data-count="15">15</span></dd></div>
+        <div><dt>Ads, accounts and paid tiers</dt><dd><span data-count="0">0</span></dd></div>
+        <div><dt>What it costs</dt><dd>₹<span data-count="0">0</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- 7. the alarm -->
+  <section class="alarm" id="alarm" aria-labelledby="alarm-h">
+    <div class="wrap alarm__grid">
+      <div>
+        <p class="eyebrow eyebrow--ink">Dose reminders</p>
+        <h2 id="alarm-h" class="alarm__h">An alarm, not a chime you'll miss.</h2>
+        <p class="alarm__p">At dose time MedBuddy rings at alarm volume and fills the lock screen until you answer: Taken, Skip or Snooze 10 minutes. Quiet hours and meal times are yours to set.</p>
+      </div>
+      <div class="alarm__art" aria-hidden="true">
+        <span class="pulse"></span><span class="pulse"></span><span class="pulse"></span>
+        <div class="alarm__card">
+          <p class="alarm__time">7:30</p>
+          <p class="alarm__med">Pan 40</p>
+          <p class="alarm__how">1 tablet before breakfast</p>
+          <div class="alarm__btns"><span class="b b--ok">Taken</span><span class="b">Snooze 10 min</span><span class="b">Skip</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. timeline / record -->
+  <section class="record" id="timeline" aria-labelledby="record-h">
+    <div class="wrap record__grid">
+      <div class="record__art" data-scroll="rise" aria-hidden="true">
+        <div class="phone phone--tilt-l"><img src="img/profile.webp" width="540" height="1200" alt="" loading="lazy"></div>
+        <div class="phone phone--tilt-r"><img src="img/timeline.webp" width="540" height="1200" alt="" loading="lazy"></div>
+      </div>
+      <div class="record__text">
+        <p class="eyebrow">Timeline</p>
+        <h2 id="record-h" class="h2">Fifteen weeks, one screen, for the doctor.</h2>
+        <ul class="ticks">
+          <li>Every day as a square, darker for a missed dose</li>
+          <li>Medicines you started and stopped, with dates</li>
+          <li>Doctor visits and lab tests beside them</li>
+          <li>Share it all as plain text, or export your data</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. promises -->
+  <section class="promise" aria-labelledby="promise-h">
+    <div class="wrap">
+      <h2 id="promise-h" class="h2 promise__h">What MedBuddy will never do.</h2>
+      <div class="promise__grid">
+        <article class="pcard"><span class="pcard__n">01</span><h3>Ask you to sign up</h3><p>No account, no email, no phone number. Nothing ties your medicines to your name.</p></article>
+        <article class="pcard"><span class="pcard__n">02</span><h3>Show you an ad</h3><p>MedBuddy is non-commercial. There is no paid tier and nothing to upsell.</p></article>
+        <article class="pcard"><span class="pcard__n">03</span><h3>Tell you to stop a medicine</h3><p>It tracks what you take. Starting, stopping or changing one is for your doctor or pharmacist.</p></article>
+        <article class="pcard"><span class="pcard__n">04</span><h3>Guess what's in your pack</h3><p>A search result is a suggestion you confirm. Catalogue entries stay marked unverified until a pharmacist checks them.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. questions -->
+  <section class="faq" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq__grid">
+      <div>
+        <p class="eyebrow">Questions</p>
+        <h2 id="faq-h" class="h2">Plain answers.</h2>
+        <a class="link" href="https://github.com/supritborkar16/MedBuddy/issues" rel="noopener">Ask the team on GitHub</a>
+      </div>
+      <div class="faq__list">
+        <details><summary>Is MedBuddy free?</summary><p>Yes. MedBuddy is free and non-commercial. It has no ads and no paid tier.</p></details>
+        <details><summary>Do I need an account?</summary><p>No. MedBuddy is made for one person on one phone, with no sign-in.</p></details>
+        <details><summary>Will the reminder ring if my phone is locked?</summary><p>Yes. On Android a dose reminder rings at alarm volume and shows over the lock screen until you mark it taken, skip it or snooze it.</p></details>
+        <details><summary>Does MedBuddy check drug interactions?</summary><p>No. MedBuddy tracks what you take. Ask your doctor or pharmacist about interactions.</p></details>
+        <details><summary>When does a batch alert appear?</summary><p>Only when a stored recall record matches the batch number you typed from the pack. The alert shows its source, record number and dataset date. Nothing is guessed.</p></details>
+        <details><summary>Where does the medicine list come from?</summary><p>An open catalogue of about 312,000 Indian products. Every entry is marked unverified until a pharmacist checks it, and you can add a product that isn't listed by typing it from the strip.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 11. close and giant wordmark -->
+<footer class="foot" aria-labelledby="foot-h">
+  <div class="wrap">
+    <div class="foot__cta">
+      <h2 id="foot-h" class="h2">Your next dose is in good hands.</h2>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.medbuddy.app" rel="noopener">Get it on Google Play</a>
+    </div>
+    <div class="foot__links">
+      <a href="#how">How it works</a><a href="#alarm">Reminders</a><a href="#timeline">Timeline</a><a href="#faq">Questions</a><a href="https://github.com/supritborkar16/MedBuddy/issues" rel="noopener">Contact</a>
+    </div>
+    <p class="foot__legal">MedBuddy is a tracker and gives no medical advice. Consult your doctor or pharmacist before you start, stop or change a medicine. &copy; 2026 MedBuddy.</p>
+  </div>
+  <p class="word" data-scroll="word" aria-hidden="true"><span>M</span><span>e</span><span>d</span><span>B</span><span>u</span><span>d</span><span>d</span><span>y</span></p>
+</footer>
+
+<script src="site.js?v=2" defer></script>
+</body>
+</html>
