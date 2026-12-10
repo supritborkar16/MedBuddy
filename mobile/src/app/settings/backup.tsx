@@ -64,7 +64,7 @@ export default function BackupScreen() {
   }
 
   return (
-    <Screen testID="backup-screen" back="Settings" title="Backup">
+    <Screen testID="backup-screen" back="Profile" title="Backup">
       <View style={{ gap: 6 }}>
         <T v="headline">Back up your data</T>
         <T v="callout" color={c.fg2}>Makes one file with your medicines, doses and journal. Save it to Google Drive, send it to yourself, or keep it in Files.</T>

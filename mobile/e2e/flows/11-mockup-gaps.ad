@@ -2,7 +2,7 @@ context platform=android
 # Regression for issue #22: the time sheet has the meal choice and wheels that loop (00 → 23 above it), the dose sheet
 # has "Taken at another time", and Home lists what was taken. Adds its own medicine.
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="open-settings"' 30000
+wait 'id="tab-profile"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
 wait 'id="medicines-search"' 10000

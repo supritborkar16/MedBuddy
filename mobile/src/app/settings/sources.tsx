@@ -15,7 +15,7 @@ export default function SourcesScreen() {
   const c = useColors();
   const { data, error, loading, reload } = useLoad(useCallback(() => api.sources(), []));
   return (
-    <Screen testID="sources-screen" back="Settings" title="Where medicine names come from">
+    <Screen testID="sources-screen" back="Profile" title="Where medicine names come from">
       <LoadState loading={loading} error={error} hasData={!!data} onRetry={reload} />
       {data?.map((d) => (
         <View key={`${d.source}-${d.version}`} style={{ gap: 2 }}>

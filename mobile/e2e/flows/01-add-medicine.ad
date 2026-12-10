@@ -1,7 +1,7 @@
 context platform=android
 # Adding a medicine lands on its detail screen (no safety check), and the list shows it.
 open host.exp.exponent ${APP_URL} --relaunch
-wait 'id="open-settings"' 30000
+wait 'id="tab-profile"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
 wait 'id="medicines-search"' 10000

@@ -34,7 +34,7 @@ export default function DeleteScreen() {
   }
 
   return (
-    <Screen testID="delete-screen" back="Settings" title="Delete all my data">
+    <Screen testID="delete-screen" back="Profile" title="Delete all my data">
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconBubble icon="trash" color={c.red2} />
         <T v="callout" color={c.fg2} style={{ flex: 1 }}>

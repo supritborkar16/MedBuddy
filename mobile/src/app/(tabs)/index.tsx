@@ -9,7 +9,7 @@ import { useConfirm } from '@/components/Confirm';
 import { CLOCK } from '@/components/MedForm';
 import { useTabInset } from '@/components/TabBar';
 import { PickerSheet } from '@/components/WheelPicker';
-import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, RoundButton, Screen, Segmented, T, Token, useLoad } from '@/components/ui';
+import { Button, Card, GroupLabel, Icon, LoadState, MedToken, Pill, Screen, Segmented, T, Token, useLoad } from '@/components/ui';
 import { Dose, api } from '@/lib/api';
 import { answered } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
@@ -87,7 +87,6 @@ export default function HomeScreen() {
 
   return (
     <Screen title="Home" eyebrow={data ? fmtLongDay(data.date) : ' '} loading={loading} onRefresh={reload} testID="summary-screen"
-      right={<RoundButton testID="open-settings" icon="settings" label="Settings" onPress={() => router.push('/settings')} />}
       footer={toast ? (
         <View pointerEvents="none" testID="toast" style={[st.toast, { backgroundColor: 'rgba(36,24,24,0.97)', borderColor: c.edge, bottom: inset }]}>
           <View style={[st.toastIc, { backgroundColor: c.mintSoft }]}><Icon name="check" size={14} color={c.mint} strokeWidth={2.4} /></View>
