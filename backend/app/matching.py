@@ -65,15 +65,12 @@ def search(db: Session, query: str, limit: int = 5) -> list[dict]:
         match_type = "fuzzy"
         # Index-friendly form of "similarity or word_similarity > 0.3, or prefix" (GIN trigram index on search_name).
         db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.3"))
-        terms = {n, spaced}  # "akt3" must also fuzzy-match "akt 3 kit"
-        prefix = or_(*(Product.search_name.startswith(t, autoescape=True) for t in terms))
-        score = (func.greatest(*(f for t in terms for f in (func.similarity(Product.search_name, t),
-                                                            func.word_similarity(t, Product.search_name))))
+        prefix = Product.search_name.startswith(n, autoescape=True)
+        score = (func.greatest(func.similarity(Product.search_name, n), func.word_similarity(n, Product.search_name))
                  + case((prefix, 0.3), else_=0)).label("s")
         scores = {pid: float(s) for pid, s in db.execute(
             select(Product.id, score)
-            .where(or_(*(c for t in terms for c in (Product.search_name.op("%")(t), Product.search_name.op("%>")(t))),
-                       prefix))
+            .where(or_(Product.search_name.op("%")(n), Product.search_name.op("%>")(n), prefix))
             .order_by(score.desc(), Product.id).limit(limit * 4))}  # ties: seed rows first (lowest ids)
         for pid, s in _products_with(db, _ingredient_ids(db, n, fuzzy=True)).items():
             scores[pid] = max(scores.get(pid, 0), s * 0.9)
