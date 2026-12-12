@@ -48,6 +48,8 @@ export type Settings = {
   /** Seconds in the background before the app asks to unlock again. */
   lockAfter: number;
   hideInRecents: boolean;
+  /** Ask GitHub once a day whether a newer MedBuddy is out (the standard APK only). */
+  updateCheck: boolean;
 };
 
 export const DEFAULTS: Settings = {
@@ -56,7 +58,7 @@ export const DEFAULTS: Settings = {
   bold: false, reduceMotion: false, homeView: 'next',
   meals: { breakfast: '08:30', lunch: '13:30', dinner: '20:30', bedtime: '22:30' }, beforeMinutes: 30, afterMinutes: 30,
   clock24: true, weekStart: 1, dateNumeric: false, lowStock: 5, expiryDays: 30,
-  appLock: false, lockAfter: 60, hideInRecents: false,
+  appLock: false, lockAfter: 60, hideInRecents: false, updateCheck: true,
 };
 const KEY = 'medbuddy.settings.v1';
 /** When "Back up your data" last made a file (YYYY-MM-DD). */

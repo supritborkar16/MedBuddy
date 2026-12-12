@@ -7,12 +7,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ConfirmProvider } from '@/components/Confirm';
+import { ConfirmProvider, useConfirm } from '@/components/Confirm';
 import { Button, IconBubble, T } from '@/components/ui';
 import { authenticate, authenticating, onUnlock } from '@/lib/lock';
 import { alarmModule, syncReminders } from '@/lib/reminders';
 import { SettingsProvider, useSettings } from '@/lib/settings';
 import { useColors, useNavTheme } from '@/lib/theme';
+import { checkForUpdate, firstTimeSeen, offer } from '@/lib/updates';
 
 export default function RootLayout() {
   return <GestureHandlerRootView style={{ flex: 1 }}><SettingsProvider><Root /></SettingsProvider></GestureHandlerRootView>;
@@ -34,6 +35,7 @@ function Root() {
       <ConfirmProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
         <LockGate />
+        <UpdateCheck />
       </ConfirmProvider>
     </ThemeProvider>
   );
@@ -76,3 +78,19 @@ function LockGate() {
 const st = StyleSheet.create({
   lock: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },
 });
+
+/** Settings → Check for updates: once a day at launch; each new version is offered once, then waits in Profile. */
+function UpdateCheck() {
+  const confirm = useConfirm();
+  const { settings, loaded } = useSettings();
+  const on = loaded && settings.updateCheck;
+  const done = useRef(false);
+  useEffect(() => {
+    if (!on || done.current) return;
+    done.current = true;
+    checkForUpdate()
+      .then(async (rel) => { if (rel && await firstTimeSeen(rel)) await offer(confirm, rel); })
+      .catch(() => {}); // offline is normal: try again tomorrow
+  }, [on, confirm]);
+  return null;
+}
