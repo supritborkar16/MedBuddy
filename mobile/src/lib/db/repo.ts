@@ -1,4 +1,4 @@
-/** The on-phone twin of every api.* call (port of backend/app/main.py): same names, same shapes, same rules.
+/** The on-phone twin of every api.* call (ported from the old server's main.py, deleted in offline Phase 6): same names, same shapes, same rules.
  * catalogue.db is read-only; personal.db holds what the user typed. Errors are DataError with the old HTTP status. */
 import type {
   JournalInput, Medication, MedicationInput, Product, Summary, Timeline, TimelineEvent,

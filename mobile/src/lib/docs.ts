@@ -37,14 +37,14 @@ export const DOCS = {
     title: 'Privacy policy', draft: true, updated: '9 Dec 2026',
     summary: [
       'No account, no ads, no tracking, nothing sold. MedBuddy is non-commercial.',
-      'Your medicines, doses and journal are stored on the MedBuddy server the app connects to.',
+      'Your medicines, doses and journal stay on this phone. MedBuddy has no server.',
       'Backups go only where you choose to save them.',
       'You can export or delete everything at any time.',
     ],
     sections: [
       { h: '1. What we store', p: 'Only what you enter: medicine names, dose notes, reminder times, batch numbers, expiry dates, doses left in a pack, the doses you log, and your health journal. Your Settings stay on this phone.' },
       { h: '2. What we do not collect', p: 'No name, phone number, email, location, contacts or advertising ID. There is no account and no analytics.' },
-      { h: '3. Search', p: 'When you search for a medicine, the words you type are sent to the catalogue on the MedBuddy server to find matches.' },
+      { h: '3. Search', p: 'Search runs on the medicine list inside the app. The words you type never leave this phone.' },
       { h: '4. Reminders', p: 'Reminders are scheduled on this phone. Settings → On the lock screen can hide medicine names on the locked screen.' },
       { h: '5. Sharing', p: 'Nothing leaves MedBuddy unless you share it: the timeline PDF for your doctor and the backup file go only to the app you pick in the share sheet.' },
       { h: '6. Your rights', p: 'Under the Digital Personal Data Protection Act, 2023 you can see, correct and erase your data and withdraw consent. See it in Medicines and Timeline, correct it on each medicine\'s page, and erase it with Settings → Delete all my data. For a complaint, contact the grievance officer (Settings → Legal).' },
@@ -74,8 +74,7 @@ export const DOCS = {
       { h: 'expo-router, react-native-svg, react-native-screens and other React Native libraries', p: 'MIT Licence.' },
       { h: 'Lucide icons', p: 'ISC Licence. Copyright Lucide Contributors.' },
       { h: 'Host Grotesk, JetBrains Mono', p: 'SIL Open Font Licence 1.1.' },
-      { h: 'Server: FastAPI, SQLAlchemy, Alembic, Pydantic', p: 'MIT Licence.' },
-      { h: 'PostgreSQL', p: 'PostgreSQL Licence.' },
+      { h: 'SQLite', p: 'Public domain.' },
     ],
   },
   grievance: {
@@ -90,7 +89,7 @@ export const DOCS = {
     title: 'Withdraw consent', draft: true,
     sections: [
       { h: 'What you agreed to', p: 'By using MedBuddy you let it store the medicines, doses and journal entries you enter, only to show them back to you and to remind you.' },
-      { h: 'Withdrawing', p: 'Withdrawing consent means MedBuddy stops keeping your data. It deletes your medicines, doses, journal and "Not listed" entries from the server and clears your settings on this phone. Export a backup first if you may want it later.' },
+      { h: 'Withdrawing', p: 'Withdrawing consent means MedBuddy stops keeping your data. It deletes your medicines, doses, journal and "Not listed" entries from this phone and clears your settings. Export a backup first if you may want it later.' },
     ],
     action: { label: 'Withdraw and delete my data', route: '/settings/delete', testID: 'consent-delete' },
   },

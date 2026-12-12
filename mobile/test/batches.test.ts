@@ -1,4 +1,4 @@
-// Port of backend/tests/test_batches.py (CSV import stays in the Python catalogue builder).
+// Ported from the old server's tests/test_batches.py (CSV import stays in the Python catalogue builder).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALERT_FOUND, batchKey, checkBatch, NO_ALERT, NOT_CHECKED } from '../src/lib/core/batches.ts';

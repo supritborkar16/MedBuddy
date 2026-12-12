@@ -37,7 +37,7 @@ export default function AlarmScreen() {
       await api.logDose({ medication_id: a.medicationId, scheduled_for: `${p.date}T${p.time}:00`, status, snooze_minutes: settings.snoozeMinutes });
       if (status === 'taken') checkStock();
     } catch (e) {
-      await confirm({ title: 'Could not log the dose', message: `${(e as Error).message}\nLog it on Home when you are back online.`, cancel: null, icon: 'alert-circle' });
+      await confirm({ title: 'Could not log the dose', message: `${(e as Error).message}\nLog it on Home.`, cancel: null, icon: 'alert-circle' });
     }
     setBusy(false);
     router.replace('/');

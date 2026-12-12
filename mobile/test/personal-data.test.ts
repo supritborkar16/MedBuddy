@@ -1,4 +1,4 @@
-// Port of backend/tests/test_personal_data.py: pack count, export, restore, delete everything.
+// Ported from the old server's tests/test_personal_data.py: pack count, export, restore, delete everything.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as repo from '../src/lib/db/repo.ts';

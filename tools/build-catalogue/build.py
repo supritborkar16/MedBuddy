@@ -1,10 +1,11 @@
 r"""Build catalogue.db: the read-only medicine catalogue that ships inside the app (offline plan, Phase 2).
 
-Reuses the backend's models, seed and catalogue reader; needs no Postgres or Docker.
+Needs Python 3.12+ and SQLAlchemy only (requirements.txt); no Postgres or Docker. The app itself needs no Python.
 Holds: products (seed first, then the merged catalogue), ingredients + aliases, product ingredients, batch alerts,
 dataset versions, a trigram FTS5 index on product.search_name and a `meta` row with the build version.
 
-Run (repo root):  backend\.venv\Scripts\python tools/build-catalogue/build.py [--synthetic] [--seed-only] [--out PATH]
+Run (repo root, once: python -m venv tools/build-catalogue/.venv && tools/build-catalogue/.venv/Scripts/pip install -r tools/build-catalogue/requirements.txt):
+  tools\build-catalogue\.venv\Scripts\python tools/build-catalogue/build.py [--synthetic] [--seed-only] [--out PATH]
   --synthetic  keep the seed's SYNTHETIC batch alerts (dev and test builds only; never in a release)
   --seed-only  skip the ~312k-product catalogue (small file for tests)
 """
@@ -15,15 +16,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sqlalchemy import create_engine, event, text  # noqa: E402
 from sqlalchemy.dialects.postgresql import JSONB  # noqa: E402
 from sqlalchemy.ext.compiler import compiles  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
-from app import catalogue, seed  # noqa: E402
-from app.models import Base, DatasetVersion, Product  # noqa: E402
+from medcat import catalogue, seed  # noqa: E402
+from medcat.models import Base, DatasetVersion, Product  # noqa: E402
 
 PERSONAL = ("dose_log", "medication", "journal_event")  # created only so seed()'s SQL parses, then dropped
 

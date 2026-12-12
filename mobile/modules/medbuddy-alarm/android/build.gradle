@@ -13,3 +13,22 @@ android {
     versionName "0.1.0"
   }
 }
+
+// SQLCipher (expo-sqlite useSQLCipher) links libexpo-sqlite.so against OpenSSL's libcrypto.so, but expo-sqlite only
+// compiles against it (compileOnly, prefab), so the APK ships without it and opening a database fails with
+// "dlopen failed: library libcrypto.so not found". Package it from the same AAR here.
+if (rootProject.findProperty('expo.sqlite.useSQLCipher') == 'true') {
+  configurations { sqlcipherOpenssl }
+  dependencies { sqlcipherOpenssl 'io.github.ronickg:openssl:3.3.2-1@aar' } // keep in step with expo-sqlite's build.gradle
+  def opensslJni = file("$buildDir/openssl-jni")
+  def extractOpenssl = tasks.register('extractOpenssl', Copy) {
+    from({ zipTree(configurations.sqlcipherOpenssl.singleFile) }) {
+      include 'prefab/modules/crypto/libs/**/libcrypto.so'
+      eachFile { it.path = it.path.replace('prefab/modules/crypto/libs/android.', '') } // literal, not a regex
+    }
+    includeEmptyDirs = false
+    into opensslJni
+  }
+  android.sourceSets.main.jniLibs.srcDirs += opensslJni
+  tasks.named('preBuild') { dependsOn extractOpenssl }
+}

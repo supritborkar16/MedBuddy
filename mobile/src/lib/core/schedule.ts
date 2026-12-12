@@ -1,4 +1,4 @@
-/** Deterministic dose schedule (port of backend/app/schedule.py): expand daily times into doses, merge logs,
+/** Deterministic dose schedule (ported from the old server's schedule.py, deleted in offline Phase 6): expand daily times into doses, merge logs,
  * derive missed. Uses the phone's own time zone. No AI. */
 import type { Adherence, Dose, Medication, Product } from '../api';
 

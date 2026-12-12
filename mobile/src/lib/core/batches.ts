@@ -1,4 +1,4 @@
-/** Batch alerts (port of backend/app/batches.py): does a stored regulator alert name this brand + batch?
+/** Batch alerts (ported from the old server's batches.py, deleted in offline Phase 6): does a stored regulator alert name this brand + batch?
  * Exact match only, read from catalogue.db; an alert always carries its source, record id and dataset version. */
 import type { BatchAlert, BatchCheck } from '../api';
 import type { Db } from '../db/sql.ts';

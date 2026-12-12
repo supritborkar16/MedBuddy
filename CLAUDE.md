@@ -18,7 +18,7 @@ https://claude.ai/artifact/KBJHsRdddTX2qnF7gpPHeq).** No server: a read-only `ca
 `tools/build-catalogue/`) ships in every APK, and an encrypted `personal.db` holds the user's data on the phone. Seven
 phases (ask before each): 1 decisions, 2 catalogue.db, 3 local data layer + TypeScript port (`mobile/src/lib/core`,
 `mobile/src/lib/db`, tests in `mobile/test`, `npm test`), 4 switch screens to local data, 5 SQLCipher + offline build,
-6 delete the backend, 7 in-app updater + GitHub Release v1.0. Until Phase 4 the app still talks to the API below.
+6 delete the backend, 7 in-app updater + GitHub Release v1.0. Phases 1–6 are done (12 Dec 2026): the app has no server.
 Decisions: the full ~312k catalogue ships in the APK (kept out of git; licence still a takedown risk); code is MIT;
 GitHub Releases first, then IzzyOnDroid/F-Droid, Play later; the hosted API (Vercel `medbuddy-api` + Supabase) is
 dropped once the user's data is moved by Back up now → Restore; the update check against GitHub Releases is on by
@@ -50,34 +50,36 @@ the batch feature's direction, and (later only) medicine-box OCR and Schedule H2
   (`Token`/`MedToken` dose tokens, `Segmented`, `Pill` tones), nav bar `components/TabBar.tsx`. Dark only.
   There is no Add button: medicines are added from the Medicines search (`search-add.html`, 9 Dec 2026).
 
-Checked by `backend/tests/test_repo_rules.py` (so not repeated here): no "safe"/"safety" wording, no checker code, the
-three batch outcomes match between API and app, every interactive element has a `testID`, `.ad` flows wait before
-each press/fill. `npm run e2e` refuses to reset anything but a `*test*` database.
+Checked by `mobile/test/repo-rules.test.ts` (so not repeated here): no "safe"/"safety" wording, no checker code, the
+three batch outcomes match between types and core, only `updates.ts` may use the network, every interactive element
+has a `testID`, `.ad` flows wait before each press/fill.
 
 ## Data
 
 The catalogue is the merged set in `..\Scraping\dataset\indian_medicines.db` (~312k products, full compositions;
-its README has provenance and licence, which is still undecided for a store release), imported by `app/catalogue.py`
+its README has provenance and licence, which is still undecided for a store release), read by `tools/build-catalogue/medcat/catalogue.py`
 as UNVERIFIED products with source `CATALOGUE`. No outside site's name is stored or shown. Supabase project
-`lrordyuqvuzchryvagel` holds an older, smaller copy that the app does not use. The seed (`app/seed.py`) holds 55 molecules, 20 herbs, ~80 brands
+`lrordyuqvuzchryvagel` holds an older, smaller copy that the app does not use. The seed (`tools/build-catalogue/medcat/seed.py`) holds 55 molecules, 20 herbs, ~80 brands
 and 9 classical formulations, all unverified until a pharmacist checks them. Batch alerts in the seed are SYNTHETIC.
 
-## Run (Windows, repo root, one terminal each)
-
-The API, Postgres and Docker below go away in offline Phase 6; until then they are how the app runs.
+## Run (Windows; no Python, Docker or server needed)
 
 ```
-docker compose up -d                                   # Postgres on 5433, plus medbuddy_test for pytest
-cd backend && python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\alembic upgrade head && .venv\Scripts\python -m app.seed      # --reset wipes personal data
-.venv\Scripts\python -m app.catalogue                  # optional, ~80 s
-.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-.venv\Scripts\python -m pytest -q
-docker build -t medbuddy-api backend                 # hosted API: set DATABASE_URL + MEDBUDDY_API_TOKEN; app
-                                                       # build gets EXPO_PUBLIC_API_URL + EXPO_PUBLIC_API_TOKEN
-cd mobile && npm install && npx expo start             # then: npx tsc --noEmit ; npx expo lint
-npm run e2e                                            # API must run with DATABASE_URL=...medbuddy_test
+cd mobile && npm install && npx expo start             # then: npm test ; npx tsc --noEmit ; npx expo lint
+npm run e2e                                            # every flow, each from an empty personal.db (/--/dev-reset)
 ```
+`mobile/assets/catalogue.db` (73 MB, not in git) must exist; rebuild it, or the committed test copy
+`mobile/test/catalogue-seed.db` after a seed change, with the builder (needs Python + SQLAlchemy only):
+```
+python -m venv tools\build-catalogue\.venv ; tools\build-catalogue\.venv\Scripts\pip install -r tools\build-catalogue\requirements.txt
+tools\build-catalogue\.venv\Scripts\python tools\build-catalogue\build.py            # --synthetic for dev batch alerts
+tools\build-catalogue\.venv\Scripts\python tools\build-catalogue\build.py --seed-only --synthetic --out mobile\test\catalogue-seed.db
+```
+Data: `personal.db` is SQLCipher-encrypted in dev/release builds (key in the Android Keystore via expo-secure-store;
+Expo Go's plain SQLite leaves it unencrypted). Backups are AES-GCM files locked with the user's password; old plain
+backups still restore. The offline APK: `MEDBUDDY_OFFLINE=1` before `expo prebuild` blocks the INTERNET permission
+(`app.config.js`); Auto Backup is off. Reminders, expiry and running-low notes all come from the native module, so
+Expo Go has no reminders at all.
 
 ## Dose alarms need the dev build (8 Dec 2026)
 
@@ -112,25 +114,23 @@ What this machine needs:
 - The emulator is `Medium_Phone_API_37.0`; agent-device doesn't list it while it is off, so start it with
   `emulator -avd Medium_Phone_API_37.0 -no-snapshot-save`. If `adb devices` says "unauthorized" or the log says
   "A device attached to the system is not functioning", cold-boot with `-no-snapshot-load`.
-- The app finds the API on Metro's host, port 8000 (`EXPO_PUBLIC_API_URL` overrides). When Metro reports 127.0.0.1,
-  the emulator needs `adb reverse tcp:8081 tcp:8081` and `tcp:8000 tcp:8000`; `10.0.2.2` hangs on this host.
-  A real phone needs the Windows Firewall rule "MedBuddy API (dev)" (inbound TCP 8000, LocalSubnet).
+- When Metro reports 127.0.0.1, the emulator needs `adb reverse tcp:8081 tcp:8081`; `10.0.2.2` hangs on this host.
+  The first launch copies the 73 MB catalogue out of the bundle (about a minute over Metro).
 - Always pass `--session`. "Pixel Launcher isn't responding" dialogs: dismiss with agent-device `alert`.
 - "Made no startup progress": kill orphaned `agent-device\dist\src\internal\daemon.js` node processes and delete
   `~/.agent-device/daemon.json`, then retry after the emulator has booted.
 - agent-device types with its own invisible keyboard, so the soft keyboard never shows.
-- Expo Go 58 throws from `setNotificationChannelAsync`; reminders use the default channel there.
 
 ## QA is done by OpenCode, not by you
 
 OpenCode (instructions in `AGENTS.md`) runs the emulator and files bugs as GitHub issues labelled `qa-found`. Your
 side: `gh issue list --label qa-found`, read the issue text (open its images only if the text isn't enough), fix it
-test-first on a branch, run pytest + tsc + lint, push, then comment the branch name and swap the label to
+test-first on a branch, run `npm test` + tsc + lint, push, then comment the branch name and swap the label to
 `ready-for-qa`. Don't start the emulator yourself unless the user asks.
 
 ## Working rules
 
-- Small tested steps; run pytest, tsc and lint before saying something works.
+- Small tested steps; run `npm test`, tsc and lint before saying something works.
 - GitHub work goes through `gh` (`C:\Program Files\GitHub CLI\gh.exe`, repo supritborkar16/MedBuddy): one command per
   action. **Never use the Chrome extension for GitHub.** No doc files for evidence; screenshots go on `qa-evidence`.
 - Keep steps few: batch actions, no wait/poll loops, and say what extra verification costs before doing it.

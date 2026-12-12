@@ -1,74 +1,75 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { bytesToHex } from '@noble/ciphers/utils.js';
+import { Asset } from 'expo-asset';
+import { getRandomBytes } from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import * as SQLite from 'expo-sqlite';
 
-// Dev: the API runs on the computer serving the JS bundle, so reuse that host (phone on Wi-Fi: the PC's LAN IP;
-// emulator opened at 127.0.0.1 with `adb reverse tcp:8000 tcp:8000`). EXPO_PUBLIC_API_URL overrides.
-const bundleHost = Constants.expoConfig?.hostUri?.split(':')[0];
-export const API_URL = process.env.EXPO_PUBLIC_API_URL
-  ?? `http://${bundleHost ?? (Platform.OS === 'android' ? '127.0.0.1' : 'localhost')}:8000`;
-// A hosted server (backend MEDBUDDY_API_TOKEN) needs the same token; local dev leaves both unset.
-const TOKEN = process.env.EXPO_PUBLIC_API_TOKEN;
-const TIMEOUT_MS = 10000;
+import { migrate } from './db/personal';
+import * as repo from './db/repo';
+import { expoDb } from './db/sql';
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
+/** Every call runs on the phone: catalogue.db (read-only, shipped in the app) + personal.db (what the user typed).
+ * Nothing here touches the network. Errors are DataError with the old HTTP status (404, 409, 422). */
+const CATALOGUE = require('../../assets/catalogue.db');
+const CATALOGUE_KEY = 'catalogue-hash';
+const DB_KEY = 'medbuddy.personalDbKey';
+
+/** personal.db is encrypted with SQLCipher; its random key lives in the Android Keystore (expo-secure-store), never
+ * in a file or a backup. Expo Go's plain SQLite ignores the PRAGMA, so there the file stays unencrypted. */
+async function personalKey(): Promise<string> {
+  let k = await SecureStore.getItemAsync(DB_KEY);
+  if (!k) {
+    k = bytesToHex(getRandomBytes(32));
+    await SecureStore.setItemAsync(DB_KEY, k);
   }
+  return k;
 }
 
-async function call<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  let res: Response;
-  // A firewall drops packets silently; without a timeout the screen spins forever.
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
-  try {
-    res = await fetch(API_URL + path, {
-      method: init?.method ?? 'GET',
-      headers: { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) },
-      body: init?.body === undefined ? undefined : JSON.stringify(init.body),
-      signal: abort.signal,
-    });
-  } catch {
-    throw new ApiError(0, `Can't reach the MedBuddy server at ${API_URL}. Check that it is running and that this `
-      + 'phone is on the same Wi-Fi as the computer.');
-  } finally {
-    clearTimeout(timer);
-  }
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const d = data?.detail;
-    throw new ApiError(res.status, typeof d === 'string' ? d : Array.isArray(d) ? d.map((e) => e.msg).join('\n') : `Error ${res.status}`);
-  }
-  return data as T;
+async function open(): Promise<repo.Ctx> {
+  // Copy the bundled catalogue out once, and again only when the app ships a different one.
+  const hash = Asset.fromModule(CATALOGUE).hash ?? '';
+  const seen = await AsyncStorage.getItem(CATALOGUE_KEY);
+  await SQLite.importDatabaseFromAssetAsync('catalogue.db', { assetId: CATALOGUE, forceOverwrite: seen !== hash });
+  if (seen !== hash) await AsyncStorage.setItem(CATALOGUE_KEY, hash);
+  const cat = expoDb(await SQLite.openDatabaseAsync('catalogue.db'));
+  const raw = await SQLite.openDatabaseAsync('personal.db');
+  await raw.execAsync(`PRAGMA key = "x'${await personalKey()}'"`); // must be the first statement on the connection
+  const me = expoDb(raw);
+  await migrate(me);
+  return { cat, me, now: () => new Date() };
 }
+
+let ctx: Promise<repo.Ctx> | null = null;
+const db = () => (ctx ??= open().catch((e) => { ctx = null; throw e; }));
+const local = <A extends unknown[], R>(f: (c: repo.Ctx, ...a: A) => Promise<R>) => async (...a: A) => f(await db(), ...a);
 
 export const api = {
-  health: () => call<{ ok: boolean }>('/health'),
-  search: (q: string) => call<ProductMatch[]>(`/products/search?q=${encodeURIComponent(q)}`),
-  product: (id: number) => call<Product>(`/products/${id}`),
-  unlisted: (body: { brand_name: string; composition_text: string; dosage_form: string; route: string }) =>
-    call<Product>('/products/unlisted', { method: 'POST', body }),
-  medications: (status: 'active' | 'stopped' | 'all' = 'active') => call<Medication[]>(`/medications?status=${status}`),
-  addMedication: (body: MedicationInput) =>
-    call<Medication>('/medications', { method: 'POST', body }),
-  updateMedication: (id: number, body: Partial<MedicationInput>) =>
-    call<Medication>(`/medications/${id}`, { method: 'PATCH', body }),
-  stopMedication: (id: number) => call<Medication>(`/medications/${id}/stop`, { method: 'POST' }),
-  deleteMedication: (id: number) => call<null>(`/medications/${id}`, { method: 'DELETE' }),
-  sources: () => call<{ source: string; version: string; imported_at: string; licence_note: string }[]>('/sources'),
-  batchCheck: (productId: number, batchNo: string) =>
-    call<BatchCheck>(`/batch-check?product_id=${productId}&batch_no=${encodeURIComponent(batchNo)}`),
-  logDose: (body: { medication_id: number; scheduled_for: string; status: 'taken' | 'skipped' | 'snoozed'; snooze_minutes?: number; taken_at?: string }) =>
-    call<Dose>('/doses', { method: 'POST', body }),
-  summary: () => call<Summary>('/summary'),
-  timeline: (days: number) => call<Timeline>(`/timeline?days=${days}`),
-  doses: (day: string) => call<Dose[]>(`/doses?day=${day}`),
-  addJournal: (body: JournalInput) => call<JournalInput & { id: number }>('/journal', { method: 'POST', body }),
-  deleteJournal: (id: number) => call<null>(`/journal/${id}`, { method: 'DELETE' }),
+  /** Developer screen: both databases answer; cipher is SQLCipher's version ('' on plain SQLite: personal.db unencrypted). */
+  health: local(async (c) => ({
+    ok: !!(await c.cat.get('SELECT 1 AS ok')) && !!(await c.me.get('SELECT count(*) AS n FROM medication')),
+    cipher: ((await c.me.get<{ cipher_version: string }>('PRAGMA cipher_version'))?.cipher_version ?? ''),
+  })),
+  search: local(repo.search),
+  product: local(repo.product),
+  unlisted: local(repo.unlisted),
+  medications: local(repo.medications),
+  addMedication: local(repo.addMedication),
+  updateMedication: local(repo.updateMedication),
+  stopMedication: local(repo.stopMedication),
+  deleteMedication: local(repo.deleteMedication),
+  sources: local(repo.sources),
+  batchCheck: local(repo.batchCheck),
+  logDose: local(repo.logDose),
+  summary: local(repo.summary),
+  timeline: local(repo.timeline),
+  doses: local(repo.doses),
+  addJournal: local(repo.addJournal),
+  deleteJournal: local(repo.deleteJournal),
   /** Settings → Your data. The export is also the backup file that restore reads back. */
-  exportAll: () => call<Record<string, unknown> & { format: 'medbuddy-export' }>('/export'),
-  restore: (body: unknown) => call<{ medications: number; journal: number; skipped: string[] }>('/import', { method: 'POST', body }),
-  deleteAll: () => call<null>('/personal-data', { method: 'DELETE' }),
+  exportAll: local(repo.exportAll),
+  restore: local(repo.restore),
+  deleteAll: local(repo.deleteAll),
 };
 
 export type ProductIngredient = {

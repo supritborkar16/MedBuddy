@@ -10,7 +10,7 @@ import { syncReminders } from '@/lib/reminders';
 import { useSettings } from '@/lib/settings';
 import { useColors } from '@/lib/theme';
 
-/** Settings → Delete all my data (and Withdraw consent): everything personal, on the server and this phone. */
+/** Settings → Delete all my data (and Withdraw consent): everything personal on this phone. */
 export default function DeleteScreen() {
   const c = useColors();
   const confirm = useConfirm();
@@ -38,8 +38,8 @@ export default function DeleteScreen() {
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconBubble icon="trash" color={c.red2} />
         <T v="callout" color={c.fg2} style={{ flex: 1 }}>
-          Your medicines, reminders, dose history, journal, batch numbers and “Not listed” entries are removed from the MedBuddy server,
-          and your settings are cleared on this phone. This cannot be undone. Backup files you saved elsewhere are not touched.
+          Your medicines, reminders, dose history, journal, batch numbers and “Not listed” entries are removed from this phone,
+          and your settings are cleared. This cannot be undone. Backup files you saved elsewhere are not touched.
         </T>
       </View>
       <Button kind="plain" title="Back up first" icon="upload" testID="delete-backup-first" onPress={() => router.push('/settings/backup')} />
