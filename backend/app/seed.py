@@ -325,7 +325,7 @@ def seed(db: Session) -> None:
                        ingredients=[ProductIngredient(ingredient_id=ing[n].id, amount=a, unit=u, part_used=used)
                                     for n, a, u, used in parts]))
     # A seed product replaces the bulk-catalogue row with the same name (the seed's composition is complete).
-    db.execute(text("DELETE FROM product p WHERE p.source IS NOT NULL AND p.search_name IN "
+    db.execute(text("DELETE FROM product AS p WHERE p.source IS NOT NULL AND p.search_name IN "
                     "(SELECT search_name FROM product WHERE source IS NULL AND verification_status = 'VERIFIED') "
                     "AND NOT EXISTS (SELECT 1 FROM medication m WHERE m.product_id = p.id)"))
 

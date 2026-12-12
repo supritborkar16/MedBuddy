@@ -13,12 +13,21 @@ MedBuddy is a **tracker and timeline generator**, nothing more. On 4 Dec 2026 th
 a checker we build ourselves has no credibility users could trust. It now lives in its own project, **MedInt**
 (`..\medbuddy-interactions`, MIT code, local git, no remote yet; create a GitHub repo only when asked).
 
-Next, in order (ask before starting each one):
-1. Decide the batch feature's direction with the user (it works today; what it should become is open).
-2. More official catalogue sources: Jan Aushadhi, NPPA, CDSCO lists. More ingredients and 20–30 Ayurvedic
-   formulations (needs NLEM / Ayurvedic Formulary of India entry by hand).
-3. A reviewer screen for "Not listed" products (the API exists, there is no UI).
-4. Later only: medicine-box OCR (Google ML Kit, on device) and Schedule H2 QR parsing.
+**Going fully offline (decided 11–12 Dec 2026; plan: Claude Doc "MedBuddy fully offline plan",
+https://claude.ai/artifact/KBJHsRdddTX2qnF7gpPHeq).** No server: a read-only `catalogue.db` (built by
+`tools/build-catalogue/`) ships in every APK, and an encrypted `personal.db` holds the user's data on the phone. Seven
+phases (ask before each): 1 decisions, 2 catalogue.db, 3 local data layer + TypeScript port (`mobile/src/lib/core`,
+`mobile/src/lib/db`, tests in `mobile/test`, `npm test`), 4 switch screens to local data, 5 SQLCipher + offline build,
+6 delete the backend, 7 in-app updater + GitHub Release v1.0. Until Phase 4 the app still talks to the API below.
+Decisions: the full ~312k catalogue ships in the APK (kept out of git; licence still a takedown risk); code is MIT;
+GitHub Releases first, then IzzyOnDroid/F-Droid, Play later; the hosted API (Vercel `medbuddy-api` + Supabase) is
+dropped once the user's data is moved by Back up now → Restore; the update check against GitHub Releases is on by
+default (at most once a day, can be turned off) and `updates.ts` is the only code allowed on the network; "Not
+listed" review is a maintainer tool, users share entries only if they choose. Release builds ship no synthetic
+batch alerts.
+
+Later, after v1.0: more official catalogue sources (Jan Aushadhi, NPPA, CDSCO lists), 20–30 Ayurvedic formulations,
+the batch feature's direction, and (later only) medicine-box OCR and Schedule H2 QR parsing.
 
 ## Decisions that are not in the code (do not undo without asking)
 
@@ -54,6 +63,8 @@ as UNVERIFIED products with source `CATALOGUE`. No outside site's name is stored
 and 9 classical formulations, all unverified until a pharmacist checks them. Batch alerts in the seed are SYNTHETIC.
 
 ## Run (Windows, repo root, one terminal each)
+
+The API, Postgres and Docker below go away in offline Phase 6; until then they are how the app runs.
 
 ```
 docker compose up -d                                   # Postgres on 5433, plus medbuddy_test for pytest

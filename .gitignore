@@ -15,3 +15,4 @@ data/raw/**
 mobile/.agent-device/
 mobile/.expo/
 .env.*
+mobile/assets/catalogue.db
