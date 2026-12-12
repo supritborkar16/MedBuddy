@@ -11,6 +11,8 @@ for the emulator (`snapshot -i` text first; a screenshot only as evidence). Alwa
 
 Run the API with `DATABASE_URL=postgresql+psycopg://medbuddy:medbuddy@localhost:5433/medbuddy_test`. Reset it with
 `python -m app.seed --reset` under that same variable. Never touch the `medbuddy` (dev) database.
+This holds until the app switches to on-phone SQLite (offline plan, Phase 4); then a dev-only "reset test data"
+step replaces the test database and this section will be rewritten.
 
 ## The handoff (GitHub issues + labels are the shared channel)
 

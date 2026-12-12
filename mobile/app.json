@@ -27,7 +27,8 @@
       "expo-router",
       "expo-notifications",
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-sqlite"
     ],
     "scheme": "medbuddy"
   }

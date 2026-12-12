@@ -47,6 +47,17 @@ def test_batch_outcomes_match_between_api_and_app():
     union = re.search(r"type BatchStatus = ([^;]+);", ts).group(1)
     assert set(re.findall(r"'(\w+)'", union)) == {batches.ALERT_FOUND, batches.NO_ALERT, batches.NOT_CHECKED} \
         == {"ALERT_FOUND", "NO_ALERT_FOUND_IN_CHECKED_SOURCES", "NOT_CHECKED"}
+    on_phone = (MOBILE / "lib" / "core" / "batches.ts").read_text(encoding="utf-8")
+    assert set(re.findall(r"export const \w+ = '(\w+)'", on_phone)) == set(re.findall(r"'(\w+)'", union))
+
+
+def test_only_the_network_files_go_online():
+    # Offline plan: health data never leaves the phone. api.ts goes in Phase 6; updates.ts (Phase 7) checks GitHub.
+    allowed = {MOBILE / "lib" / "api.ts", MOBILE / "lib" / "updates.ts"}
+    hits = [where for where, line in code_lines(MOBILE, "*.ts", "*.tsx")
+            if re.search(r"\bfetch\(|XMLHttpRequest|WebSocket\(", line)
+            and ROOT / where.rsplit(":", 1)[0] not in allowed]
+    assert not hits, f"only api.ts / updates.ts may use the network: {hits}"
 
 
 def opening_tags(src: str, names: str):
