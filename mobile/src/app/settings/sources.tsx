@@ -10,7 +10,7 @@ const NAMES: Record<string, string> = {
   CATALOGUE: 'MedBuddy medicine catalogue, shown as unverified',
 };
 
-/** Settings → Where medicine names come from: what the server has actually imported (issue #14), not a fixed sentence. */
+/** Settings → Where medicine names come from: what the bundled catalogue actually holds (issue #14), not a fixed sentence. */
 export default function SourcesScreen() {
   const c = useColors();
   const { data, error, loading, reload } = useLoad(useCallback(() => api.sources(), []));

@@ -1,4 +1,4 @@
-// Port of backend/tests/test_matching.py: same queries, same expected results.
+// Ported from the old server's tests/test_matching.py: same queries, same expected results.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalise } from '../src/lib/core/matching.ts';

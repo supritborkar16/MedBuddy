@@ -3,18 +3,14 @@
 shortcut: compositions were entered from public pack labels by hand (source MEDBUDDY_SEED); have a pharmacist
 verify every brand before anything ships. Interaction rules moved to the medbuddy-interactions project.
 
-Run:  python -m app.seed           (idempotent: rows that already exist are left alone)
-      python -m app.seed --reset   (also wipes personal data: medications, dose logs, "Not listed" products)
+Used by ../build.py, which writes it into catalogue.db.
 """
-import sys
 from datetime import date
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from .db import SessionLocal
-from .matching import normalise
-from .batches import batch_key
+from .text import batch_key, normalise
 from .models import (
     VERIFIED, BatchAlert, DatasetVersion, Ingredient, IngredientAlias, Product,
     ProductIngredient,
@@ -338,13 +334,3 @@ def seed(db: Session) -> None:
                     dataset_version_id=bv.id, review_status="UNREVIEWED")
     db.commit()
 
-
-if __name__ == "__main__":
-    with SessionLocal() as s:
-        if "--reset" in sys.argv:
-            s.execute(text("TRUNCATE dose_log, medication, journal_event RESTART IDENTITY CASCADE"))
-            # Keeps the bulk catalogue (source set); removes only "Not listed" entries.
-            s.execute(text("DELETE FROM product WHERE verification_status = 'UNVERIFIED' AND source IS NULL"))
-            s.commit()
-        seed(s)
-        print("seeded:", s.query(Product).count(), "products,", s.query(Ingredient).count(), "ingredients")

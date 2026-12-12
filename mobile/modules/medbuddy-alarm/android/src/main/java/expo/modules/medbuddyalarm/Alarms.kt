@@ -24,11 +24,13 @@ object Alarms {
   private const val CHANNEL = "dose-alarm-v1"
   private const val NOTE_CHANNEL = "dose-note-v1"
   private const val NUDGE_CHANNEL = "dose-nudge-v1"
+  private const val NOTES_CHANNEL = "medicine-notes-v1"
   private const val PREFS = "medbuddy_alarms"
   private const val ACTION = "com.medbuddy.DOSE_ALARM"
   const val RING_ID = 0x4d42
   private const val NUDGE_ID = 0x4d43
   private const val NUDGE_BIT = 0x40000000
+  private const val NOTE_BIT = 0x20000000
   private const val RING_MS = 10 * 60 * 1000L // stop ringing after 10 min, like a clock alarm
 
   /** Settings → Reminders, as the JS side sends them. */
@@ -63,6 +65,39 @@ object Alarms {
       a.put("daily", true)
       setAt(ctx, next(a.getInt("hour"), a.getInt("minute"), shift), a)
     }
+  }
+
+  /** Expiry notes: [{id, at (epoch ms), title, body}], replaced as a set and kept for reboots. Plain notes, not alarms. */
+  fun setNotes(ctx: Context, json: String) {
+    val old = JSONArray(prefs(ctx).getString("notes", "[]"))
+    for (i in 0 until old.length()) cancelCode(ctx, old.getJSONObject(i).getInt("id") or NOTE_BIT)
+    prefs(ctx).edit().putString("notes", json).apply()
+    scheduleNotes(ctx)
+  }
+
+  fun scheduleNotes(ctx: Context) {
+    val list = JSONArray(prefs(ctx).getString("notes", "[]"))
+    for (i in 0 until list.length()) {
+      val n = list.getJSONObject(i).put("kind", "note")
+      val at = n.getLong("at")
+      if (at <= System.currentTimeMillis()) continue
+      val pi = broadcast(ctx, n.getInt("id") or NOTE_BIT, n, PendingIntent.FLAG_UPDATE_CURRENT)!!
+      alarmManager(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) // a few minutes late is fine for a note
+    }
+  }
+
+  /** An expiry or running-low note: shown once, opens the app. */
+  fun note(ctx: Context, n: JSONObject) {
+    ensureChannel(ctx, NOTES_CHANNEL)
+    val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+    val b = builder(ctx, NOTES_CHANNEL)
+      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+      .setContentTitle(n.getString("title"))
+      .setContentText(n.optString("body"))
+      .setAutoCancel(true)
+    if (launch != null) b.setContentIntent(PendingIntent.getActivity(ctx, n.getInt("id") or NOTE_BIT, launch,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    ctx.getSystemService(NotificationManager::class.java).notify(n.getInt("id") or NOTE_BIT, b.build())
   }
 
   /** Ring again for the same dose (same date and time) after [minutes]. */
@@ -180,6 +215,9 @@ object Alarms {
       NOTE_CHANNEL -> NotificationChannel(id, "Dose reminders", NotificationManager.IMPORTANCE_HIGH).apply {
         description = "One notification at each dose time"
         enableVibration(true)
+      }
+      NOTES_CHANNEL -> NotificationChannel(id, "Expiry and running low", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        description = "A note before a pack expires or when it is nearly empty"
       }
       else -> NotificationChannel(id, "Missed-dose nudges", NotificationManager.IMPORTANCE_DEFAULT).apply {
         description = "A quiet note when a dose stays unanswered"

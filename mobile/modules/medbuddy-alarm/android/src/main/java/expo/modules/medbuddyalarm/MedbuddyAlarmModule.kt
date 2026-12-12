@@ -25,6 +25,12 @@ class MedbuddyAlarmModule : Module() {
     Function("snooze") { json: String, minutes: Int -> Alarms.snooze(context, json, minutes) }
     Function("stop") { id: Int? -> Alarms.stop(context, id) }
     Function("test") { Alarms.test(context) }
+    Function("setNotes") { json: String -> Alarms.setNotes(context, json) }
+    Function("note") { id: Int, title: String, body: String ->
+      Alarms.note(context, org.json.JSONObject().put("id", id).put("title", title).put("body", body))
+    }
+    /** Off when the user blocked MedBuddy's notifications in Android settings (any Android version). */
+    Function("notificationsEnabled") { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }
 
     /** Only the ringing screen shows over the lock screen; the rest of the app (health data) stays behind it. */
     Function("setShowWhenLocked") { on: Boolean ->

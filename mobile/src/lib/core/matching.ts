@@ -1,4 +1,4 @@
-/** Medicine matching (port of backend/app/matching.py): normalise -> exact (brand or ingredient alias) -> fuzzy top 5.
+/** Medicine matching (ported from the old server's matching.py, deleted in offline Phase 6): normalise -> exact (brand or ingredient alias) -> fuzzy top 5.
  * Results are suggestions only: the user picks the exact product and confirms its ingredients.
  * Fuzzy scores follow pg_trgm's similarity and word_similarity, so ranking matches the old server. */
 import type { Product, ProductMatch } from '../api';

@@ -1,28 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
-import type * as NotificationsModule from 'expo-notifications';
-import { Platform } from 'react-native';
+import { router } from 'expo-router';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { api, Medication } from './api';
 import { failed } from './failures';
-import { loadSettings, Settings } from './settings';
-
-const CHANNEL = 'doses';
-
-/** expo-notifications needs the ExpoApplication native module at import time; some Expo Go builds lack it and the
- * app crashed on launch. Load it only when present, so reminders degrade instead of taking the app down. */
-function loadNotifications(): typeof NotificationsModule | null {
-  if (!requireOptionalNativeModule('ExpoApplication')) return null;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- conditional load is the point
-    return require('expo-notifications');
-  } catch (e) {
-    console.warn('Notifications unavailable in this build', e);
-    return null;
-  }
-}
-
-const Notifications = loadNotifications();
+import { BACKUP_KEY, loadSettings, Settings } from './settings';
 
 /** The native alarm (modules/medbuddy-alarm): only in the dev build, absent in Expo Go. */
 type AlarmModule = {
@@ -30,24 +13,17 @@ type AlarmModule = {
   test(): void; setShowWhenLocked(on: boolean): void; setSecure(on: boolean): void;
   canFullScreen(): boolean; openFullScreenSettings(): void; batteryOptimised(): boolean; openBatterySettings(): void;
   openSoundSettings(alarm: boolean): void; openVolume(): void;
+  setNotes(json: string): void; note(id: number, title: string, body: string): void; notificationsEnabled(): boolean;
 };
 export const alarmModule = Platform.OS === 'android' ? requireOptionalNativeModule<AlarmModule>('MedbuddyAlarm') : null;
 
-Notifications?.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
-});
-
-/** Channel first: Android 13+ shows the permission prompt only after one exists. */
-async function ensureChannel(Notifications: typeof NotificationsModule): Promise<string | undefined> {
-  if (Platform.OS !== 'android') return undefined;
-  try {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Dose reminders', importance: Notifications.AndroidImportance.HIGH });
-    return CHANNEL;
-  } catch (e) {
-    // shortcut: Expo Go 58's bundled module throws a NullPointerException here; a dev build uses the real module.
-    console.warn('Dose channel unavailable, using the default channel', e);
-    return undefined;
+/** Android 13+ asks before an app may post notifications; older versions allow them unless the user turned them off. */
+async function allowNotifications(): Promise<boolean> {
+  if (Platform.OS === 'android' && Platform.Version >= 33) {
+    const p = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (!await PermissionsAndroid.check(p) && await PermissionsAndroid.request(p) !== PermissionsAndroid.RESULTS.GRANTED) return false;
   }
+  return alarmModule?.notificationsEnabled() ?? false;
 }
 
 /** One id per medicine and time, shared with the native module so a logged dose can cancel its follow-ups. */
@@ -78,28 +54,25 @@ function noteTime(s: Settings): [number, number] {
 }
 
 /** Settings → Expiry reminder: one note at 09:00 (or when quiet hours end), N days before each pack expires. */
-async function scheduleExpiry(N: typeof NotificationsModule, s: Settings, meds: Medication[], channelId?: string) {
-  if (!s.expiryDays) return;
+function expiryNotes(s: Settings, meds: Medication[]) {
+  if (!s.expiryDays) return [];
   const [hour, minute] = noteTime(s);
-  for (const m of meds) {
-    if (!m.expiry_date) continue;
+  return meds.flatMap((m) => {
+    if (!m.expiry_date) return [];
     const at = new Date(`${m.expiry_date}T00:00:00`);
     at.setDate(at.getDate() - s.expiryDays);
     at.setHours(hour, minute, 0, 0);
-    if (at <= new Date()) continue; // already inside the window: Home shows it
-    await N.scheduleNotificationAsync({
-      content: { title: s.lockScreenNames ? `${m.product.brand_name} expires in ${s.expiryDays} days` : 'A medicine expires soon',
-        body: 'Check the pack and talk to your pharmacist about a new one.', data: { medication_id: m.id } },
-      trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: at, channelId },
-    });
-  }
+    if (at <= new Date()) return []; // already inside the window: Home shows it
+    return [{ id: m.id, at: at.getTime(), title: s.lockScreenNames ? `${m.product.brand_name} expires in ${s.expiryDays} days` : 'A medicine expires soon',
+      body: 'Check the pack and talk to your pharmacist about a new one.' }];
+  });
 }
 
 const LOW_KEY = 'medbuddy.lowStockNotified';
 
 /** Settings → Running low: one note when a pack reaches the threshold, again only after it is refilled above it. */
 export async function checkStock() {
-  if (!Notifications) return;
+  if (!alarmModule) return;
   try {
     const s = await loadSettings();
     if (!s.reminders || !s.lowStock) return;
@@ -107,11 +80,8 @@ export async function checkStock() {
     const before: number[] = JSON.parse((await AsyncStorage.getItem(LOW_KEY)) ?? '[]');
     const low = meds.filter((m) => m.doses_left != null && m.doses_left <= s.lowStock);
     for (const m of low.filter((x) => !before.includes(x.id))) {
-      await Notifications.scheduleNotificationAsync({
-        content: { title: s.lockScreenNames ? `${m.product.brand_name} is running low` : 'A medicine is running low',
-          body: `${m.doses_left} dose${m.doses_left === 1 ? '' : 's'} left in the pack.`, data: { medication_id: m.id } },
-        trigger: null,
-      });
+      alarmModule.note(m.id + 100000, s.lockScreenNames ? `${m.product.brand_name} is running low` : 'A medicine is running low',
+        `${m.doses_left} dose${m.doses_left === 1 ? '' : 's'} left in the pack.`);
     }
     await AsyncStorage.setItem(LOW_KEY, JSON.stringify(low.map((m) => m.id)));
     delete failed.stock;
@@ -123,55 +93,34 @@ export async function checkStock() {
 
 /** Settings → Send a test reminder. */
 export async function testReminder() {
-  if (alarmModule) { alarmModule.test(); return true; }
-  if (!Notifications) return false;
-  await Notifications.scheduleNotificationAsync({
-    content: { title: 'Test reminder', body: 'This is how your doses will ring' },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5 },
-  });
+  if (!alarmModule) return false;
+  alarmModule.test();
   return true;
 }
 
-/** Re-create one daily local reminder per medication time. Deterministic: mirrors the server schedule. */
+/** Re-create one daily alarm per medication time, plus the expiry notes. Deterministic: mirrors the on-phone schedule.
+ * Needs the native module (dev or release build); Expo Go has no reminders. */
 export async function syncReminders(): Promise<boolean> {
-  if (!Notifications) return false;
+  if (!alarmModule) return false;
   delete failed.sync; // set again below if this run fails
   try {
     const settings = await loadSettings();
     if (!settings.reminders) { // turned off in Settings: clear, and don't ask for permission
-      await Notifications.cancelAllScheduledNotificationsAsync();
-      alarmModule?.setAlarms('[]', nativeConfig(settings));
+      alarmModule.setAlarms('[]', nativeConfig(settings));
+      alarmModule.setNotes('[]');
       return false;
     }
-    const channelId = await ensureChannel(Notifications);
-    let { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-    if (status !== 'granted') return false;
-    // Fetch before clearing: when the server was unreachable, clearing first wiped every alarm and none came back.
+    if (!await allowNotifications()) return false;
     const meds = await api.medications('active');
-    await Notifications.cancelAllScheduledNotificationsAsync();
-    await scheduleExpiry(Notifications, settings, meds, channelId);
+    alarmModule.setNotes(JSON.stringify(expiryNotes(settings, meds)));
     checkStock();
-    if (alarmModule) {
-      // The native module rings both styles (alarm or notification), so ring-again, nudges, quiet hours and weekend
-      // times work either way. Unique per medicine and time, so a re-sync replaces each alarm instead of stacking.
-      alarmModule.setAlarms(JSON.stringify(meds.flatMap((m) => m.times.map((t) => {
-        const [hour, minute] = t.split(':').map(Number);
-        return { id: alarmId(m.id, t), hour, minute, title: m.product.brand_name, body: m.dose_text ?? '', medicationId: m.id,
-          form: m.product.dosage_form };
-      }))), nativeConfig(settings));
-      return true;
-    }
-    // Expo Go: one plain notification per dose; the native-only extras are not available here.
-    for (const m of meds) {
-      for (const t of m.times) {
-        const [hour, minute] = t.split(':').map(Number);
-        await Notifications.scheduleNotificationAsync({
-          content: { title: `Time for ${m.product.brand_name}`, body: m.dose_text ?? 'Open MedBuddy to log this dose.', data: { medication_id: m.id } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId },
-        });
-      }
-    }
+    // The native module rings both styles (alarm or notification), so ring-again, nudges, quiet hours and weekend
+    // times work either way. Unique per medicine and time, so a re-sync replaces each alarm instead of stacking.
+    alarmModule.setAlarms(JSON.stringify(meds.flatMap((m) => m.times.map((t) => {
+      const [hour, minute] = t.split(':').map(Number);
+      return { id: alarmId(m.id, t), hour, minute, title: m.product.brand_name, body: m.dose_text ?? '', medicationId: m.id,
+        form: m.product.dosage_form };
+    }))), nativeConfig(settings));
     return true;
   } catch (e) {
     failed.sync = true;
@@ -180,16 +129,18 @@ export async function syncReminders(): Promise<boolean> {
   }
 }
 
-export type Problem = { key: 'notifications' | 'battery' | 'fullscreen' | 'sync' | 'stock' | 'settings'; title: string; sub: string;
+const BACKUP_DAYS = 30;
+
+export type Problem = { key: 'backup' | 'notifications' | 'battery' | 'fullscreen' | 'sync' | 'stock' | 'settings'; title: string; sub: string;
   fix: () => unknown };
 
 /** What will stop reminders from ringing on this phone, for the warning at the top of Settings. */
 export async function reminderProblems(alarm: boolean, openAppSettings: () => void): Promise<Problem[]> {
   const out: Problem[] = [];
-  if (failed.sync) out.push({ key: 'sync', title: 'Reminders were not scheduled', sub: 'MedBuddy could not reach the server. Tap to try again.', fix: syncReminders });
+  if (failed.sync) out.push({ key: 'sync', title: 'Reminders were not scheduled', sub: 'MedBuddy could not read your medicines. Tap to try again.', fix: syncReminders });
   if (failed.stock) out.push({ key: 'stock', title: 'Could not check what is running low', sub: 'Tap to try again.', fix: checkStock });
   if (failed.settings) out.push({ key: 'settings', title: 'Your last settings change was not saved', sub: 'Change it again to retry.', fix: () => {} });
-  if (Notifications && (await Notifications.getPermissionsAsync().catch(() => null))?.status !== 'granted') {
+  if (alarmModule && !alarmModule.notificationsEnabled()) {
     out.push({ key: 'notifications', title: 'Notifications are off for MedBuddy', sub: 'Reminders cannot show. Tap to allow them.',
       fix: openAppSettings });
   }
@@ -200,6 +151,12 @@ export async function reminderProblems(alarm: boolean, openAppSettings: () => vo
   if (alarm && alarmModule && !alarmModule.canFullScreen()) {
     out.push({ key: 'fullscreen', title: 'Alarms show as a banner', sub: 'Full-screen alarms are off for MedBuddy. Tap to allow them.',
       fix: () => alarmModule!.openFullScreenSettings() });
+  }
+  // Data lives only on this phone: nudge towards a backup once there is something to lose.
+  const last = await AsyncStorage.getItem(BACKUP_KEY);
+  if ((!last || Date.now() - Date.parse(last) > BACKUP_DAYS * 86400000) && (await api.medications('all').catch(() => [])).length) {
+    out.push({ key: 'backup', title: last ? `No backup for over ${BACKUP_DAYS} days` : 'Your data is not backed up',
+      sub: 'It lives only on this phone. Tap to save a locked backup.', fix: () => router.push('/settings/backup') });
   }
   return out;
 }

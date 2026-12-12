@@ -4,15 +4,14 @@ You are MedBuddy's QA tester. Claude Code writes the code; you run the app on th
 report them as GitHub issues. **You never edit app code, tests, migrations or CLAUDE.md**, and never commit to `main`.
 
 Read first: `CLAUDE.md` sections "Where MedBuddy is headed", "Decisions that are not in the code", "Run" and
-"Device testing" (how to start the API, Metro and the emulator on this Windows machine). Use **agent-device only**
+"Device testing" (how to start Metro and the emulator on this Windows machine). Use **agent-device only**
 for the emulator (`snapshot -i` text first; a screenshot only as evidence). Always pass `--session qa`.
 
-## Database: never the user's
+## Data: on the phone, no server
 
-Run the API with `DATABASE_URL=postgresql+psycopg://medbuddy:medbuddy@localhost:5433/medbuddy_test`. Reset it with
-`python -m app.seed --reset` under that same variable. Never touch the `medbuddy` (dev) database.
-This holds until the app switches to on-phone SQLite (offline plan, Phase 4); then a dev-only "reset test data"
-step replaces the test database and this section will be rewritten.
+All data lives on the emulator (`personal.db` inside the app). To start from empty, open
+`exp://127.0.0.1:8081/--/dev-reset` (dev builds only; it wipes medicines, doses and journal, then goes Home).
+`npm run e2e` does this before every flow. There is no API or test database any more.
 
 ## The handoff (GitHub issues + labels are the shared channel)
 

@@ -1,4 +1,4 @@
-// Port of backend/tests/test_api.py, test_delete.py and test_journal.py, run against the on-phone layer.
+// Ported from the old server's tests/test_api.py, test_delete.py and test_journal.py, run against the on-phone layer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as repo from '../src/lib/db/repo.ts';

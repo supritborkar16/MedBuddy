@@ -4,9 +4,13 @@ open host.exp.exponent ${APP_URL} --relaunch
 wait 'id="tab-profile"' 30000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
+scroll top
 wait 'id="medicines-search"' 10000
 fill 'id="medicines-search"' "Local Pain Balm"
-wait 'id="not-listed"' 10000
+# The full catalogue returns look-alike rows above Not listed: let the search finish, then scroll to it.
+wait absent 'id="searching"' 10000
+scroll bottom
+wait 'id="not-listed"' 5000
 press 'id="not-listed"'
 wait 'id="field-composition"' 10000
 fill 'id="field-composition"' "Menthol 5% w/w, Camphor 3% w/w"
@@ -23,6 +27,9 @@ press 'id="add-and-check"'
 wait 'id="summary-screen"' 15000
 wait 'label="Medicines"' 10000
 press 'label="Medicines"'
+scroll top
+wait 'id="medicines-search"' 10000
+fill 'id="medicines-search"' ""
 wait 'id="med-Local Pain Balm"' 10000
 press 'id="med-Local Pain Balm"'
 wait 'text="Unverified · waiting for review"' 10000
