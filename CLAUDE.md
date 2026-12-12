@@ -81,6 +81,10 @@ backups still restore. The offline APK: `MEDBUDDY_OFFLINE=1` before `expo prebui
 (`app.config.js`); Auto Backup is off. Reminders, expiry and running-low notes all come from the native module, so
 Expo Go has no reminders at all.
 
+Release (phase 7, step A): `tools\release.ps1` builds and signs both APKs in `C:\mbr`, writes SHA256SUMS, and with
+`-Publish -Notes "..."` makes the GitHub Release the updater reads. The keystore and its password are the user's
+(env vars, never in a file); back the keystore up, or installed copies can never update in-app.
+
 ## Dose alarms need the dev build (8 Dec 2026)
 
 Reminders ring like a clock alarm (alarm volume, looping until answered, full-screen over the lock screen) through the

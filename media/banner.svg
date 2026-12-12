@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="MedBuddy: the medicine reminder that actually rings">
+  <defs>
+    <radialGradient id="glow" cx="78%" cy="45%" r="55%">
+      <stop offset="0" stop-color="#7a1622"/>
+      <stop offset="1" stop-color="#140d0d"/>
+    </radialGradient>
+    <linearGradient id="red" x1="0" x2="1">
+      <stop offset="0" stop-color="#c8303f"/>
+      <stop offset="1" stop-color="#e2475a"/>
+    </linearGradient>
+    <clipPath id="strip"><rect x="0" y="322" width="1200" height="58"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: "Host Grotesk", "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: "JetBrains Mono", Consolas, "SFMono-Regular", monospace; letter-spacing: .14em; }
+    .up { opacity: 0; animation: up .9s cubic-bezier(.2,.8,.2,1) forwards; }
+    .d1 { animation-delay: .15s; } .d2 { animation-delay: .35s; } .d3 { animation-delay: .55s; }
+    @keyframes up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    .ring { transform-origin: 930px 165px; animation: ring 2.4s ease-out infinite; }
+    .r2 { animation-delay: .8s; } .r3 { animation-delay: 1.6s; }
+    @keyframes ring { from { transform: scale(.55); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+    .bell { transform-origin: 930px 165px; animation: buzz 2.4s linear infinite; }
+    @keyframes buzz { 0%, 30%, 100% { transform: rotate(0); } 4%, 12%, 20% { transform: rotate(-9deg); } 8%, 16%, 24% { transform: rotate(9deg); } }
+    .tick { animation: tick 22s linear infinite; }
+    @keyframes tick { to { transform: translateX(-1200px); } }
+    @media (prefers-reduced-motion: reduce) { .ring, .bell, .tick { animation: none; } .up { opacity: 1; animation: none; } }
+  </style>
+
+  <rect width="1200" height="380" fill="url(#glow)"/>
+
+  <text class="mono up" x="64" y="78" font-size="15" fill="#b9a49d">FREE ON ANDROID · MADE IN INDIA</text>
+  <text class="up d1" x="60" y="168" font-size="96" font-weight="700" fill="#f6ece7" letter-spacing="-4">MedBuddy</text>
+  <text class="up d2" x="64" y="222" font-size="34" font-weight="500" fill="#f6ece7">The medicine reminder that <tspan fill="url(#red)" font-weight="700">actually rings.</tspan></text>
+  <text class="up d3" x="64" y="266" font-size="19" fill="#b9a49d">Alarm-clock reminders · 312,000 Indian products · a timeline for your doctor</text>
+
+  <circle class="ring" cx="930" cy="165" r="90" fill="none" stroke="#e2475a" stroke-width="2"/>
+  <circle class="ring r2" cx="930" cy="165" r="90" fill="none" stroke="#e2475a" stroke-width="2"/>
+  <circle class="ring r3" cx="930" cy="165" r="90" fill="none" stroke="#e2475a" stroke-width="2"/>
+  <g class="bell">
+    <rect x="860" y="95" width="140" height="140" rx="38" fill="url(#red)"/>
+    <text x="930" y="160" text-anchor="middle" font-size="40" font-weight="700" fill="#fff">7:30</text>
+    <text x="930" y="192" text-anchor="middle" font-size="16" fill="#ffe3e6">Pan 40</text>
+  </g>
+
+  <line x1="0" y1="322" x2="1200" y2="322" stroke="#3a2826"/>
+  <g clip-path="url(#strip)">
+    <g class="tick mono" font-size="15" fill="#b9a49d">
+      <text x="0" y="356" textLength="1180" lengthAdjust="spacing">RINGS AT ALARM VOLUME  ✦  TAKEN · SKIP · SNOOZE  ✦  SEARCH BY BRAND OR SALT  ✦  BATCH AND EXPIRY  ✦  NO ACCOUNT, NO ADS  ✦  </text>
+      <text x="1200" y="356" textLength="1180" lengthAdjust="spacing">RINGS AT ALARM VOLUME  ✦  TAKEN · SKIP · SNOOZE  ✦  SEARCH BY BRAND OR SALT  ✦  BATCH AND EXPIRY  ✦  NO ACCOUNT, NO ADS  ✦  </text>
+    </g>
+  </g>
+</svg>

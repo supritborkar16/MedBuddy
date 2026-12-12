@@ -34,7 +34,7 @@ export const DOCS = {
     ],
   },
   privacy: {
-    title: 'Privacy policy', draft: true, updated: '9 Dec 2026',
+    title: 'Privacy policy', draft: true, updated: '12 Dec 2026',
     summary: [
       'No account, no ads, no tracking, nothing sold. MedBuddy is non-commercial.',
       'Your medicines, doses and journal stay on this phone. MedBuddy has no server.',
@@ -47,8 +47,9 @@ export const DOCS = {
       { h: '3. Search', p: 'Search runs on the medicine list inside the app. The words you type never leave this phone.' },
       { h: '4. Reminders', p: 'Reminders are scheduled on this phone. Settings → On the lock screen can hide medicine names on the locked screen.' },
       { h: '5. Sharing', p: 'Nothing leaves MedBuddy unless you share it: the timeline PDF for your doctor and the backup file go only to the app you pick in the share sheet.' },
-      { h: '6. Your rights', p: 'Under the Digital Personal Data Protection Act, 2023 you can see, correct and erase your data and withdraw consent. See it in Medicines and Timeline, correct it on each medicine\'s page, and erase it with Settings → Delete all my data. For a complaint, contact the grievance officer (Settings → Legal).' },
-      { h: '7. How long we keep it', p: 'Until you delete it. Deleting a medicine removes its doses and timeline entries; Delete all my data removes everything.' },
+      { h: '6. Updates', p: 'Once a day MedBuddy asks GitHub, where its releases are published, whether a newer version is out. The request carries nothing about you or your medicines; GitHub sees your IP address, as with any website. Turn it off in Profile → Check for updates. The offline version never goes online.' },
+      { h: '7. Your rights', p: 'Under the Digital Personal Data Protection Act, 2023 you can see, correct and erase your data and withdraw consent. See it in Medicines and Timeline, correct it on each medicine\'s page, and erase it with Settings → Delete all my data. For a complaint, contact the grievance officer (Settings → Legal).' },
+      { h: '8. How long we keep it', p: 'Until you delete it. Deleting a medicine removes its doses and timeline entries; Delete all my data removes everything.' },
     ],
   },
   disclaimer: {
@@ -115,7 +116,7 @@ export const DOCS = {
   whatsnew: {
     title: "What's new",
     sections: [
-      { h: '1.0', p: 'Dose alarms that ring until you answer, ring again and missed-dose nudges, quiet hours, weekend times, meal times, running-low and expiry reminders, app lock, a timeline PDF for your doctor, backup and restore, and delete all my data.' },
+      { h: '1.0', p: 'Dose alarms that ring until you answer, ring again and missed-dose nudges, quiet hours, weekend times, meal times, running-low and expiry reminders, app lock, a timeline PDF for your doctor, backup and restore, delete all my data, and updates from inside the app.' },
     ],
   },
 } satisfies Record<string, Doc>;

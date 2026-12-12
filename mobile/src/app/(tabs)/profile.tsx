@@ -12,6 +12,7 @@ import { authenticate } from '@/lib/lock';
 import { alarmModule, Problem, reminderProblems, syncReminders, testReminder } from '@/lib/reminders';
 import { BACKUP_KEY, Settings, useSettings } from '@/lib/settings';
 import { clock, fmtDate, radius, useColors } from '@/lib/theme';
+import { canUpdate, checkForUpdate, offer } from '@/lib/updates';
 
 /** Text size steps; 1.3 is the largest that keeps one-line buttons and the tab bar intact. */
 const TEXT_SIZES: [string, string][] = [['0.9', 'Small'], ['1', 'Default'], ['1.15', 'Large'], ['1.3', 'Largest']];
@@ -58,6 +59,16 @@ export default function ProfileScreen() {
     taps.current += 1;
     // Release builds have no Developer screen.
     if (__DEV__ && taps.current >= 7) { taps.current = 0; router.push('/settings/developer'); }
+  }
+
+  async function checkNow() {
+    try {
+      const rel = await checkForUpdate(true);
+      if (rel) await offer(confirm, rel);
+      else await confirm({ title: 'MedBuddy is up to date', message: `You have the latest version, ${Constants.expoConfig?.version}.`, cancel: null, icon: 'download' });
+    } catch {
+      await confirm({ title: 'Could not check for updates', message: 'Check your internet connection and try again.', cancel: null, icon: 'download' });
+    }
   }
 
   const minutes = (n: number) => (n ? `${n} min` : 'Off');
@@ -222,6 +233,14 @@ export default function ProfileScreen() {
       <GroupLabel>About</GroupLabel>
       <Card style={st.group}>
         <SettingRow icon="sparkles" title="What's new" testID="setting-whats-new" onPress={doc('whatsnew')} />
+        {canUpdate ? (
+          <>
+            <SettingRow icon="download" title="Check for updates" sub="Once a day, from GitHub. Sends nothing about you."
+              right={<Toggle testID="setting-update-check" label="Check for updates" value={s.updateCheck}
+                onChange={(updateCheck) => update({ updateCheck })} />} />
+            <SettingRow icon="repeat" title="Check now" testID="setting-update-now" onPress={checkNow} />
+          </>
+        ) : null}
         <Pressable testID="setting-version" accessibilityRole="text" onPress={versionTap}>
           <SettingRow icon="info" title="Version" value={Constants.expoConfig?.version ?? '—'} last />
         </Pressable>
